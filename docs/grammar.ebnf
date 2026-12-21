@@ -1,0 +1,256 @@
+(* ============================================================
+   PLSQLDB Grammar (EBNF)
+   Supported subset: SQL core + PL/SQL + Java Stored Procedures
+   ============================================================ *)
+
+script              = { statement_or_block } ;
+
+statement_or_block  = sql_statement ";"
+                    | plsql_block ";"
+                    | plsql_block "/"
+                    | create_procedure ";"
+                    | create_procedure "/"
+                    | create_function ";"
+                    | create_function "/"
+                    | create_java_source ";"
+                    | create_java_source "/" ;
+
+(* ---------------- SQL statements ---------------- *)
+
+sql_statement       = create_table
+                    | drop_table
+                    | insert_statement
+                    | update_statement
+                    | delete_statement
+                    | select_statement ;
+
+create_table        = "CREATE" "TABLE" identifier "(" column_def { "," column_def } ")" ;
+column_def          = identifier data_type [ "(" integer_literal ")" ] [ column_default ] [ nullability ] ;
+column_default      = "DEFAULT" expression ;
+nullability         = "NOT" "NULL" | "NULL" ;
+
+drop_table          = "DROP" "TABLE" [ "IF" "EXISTS" ] identifier ;
+
+insert_statement    = "INSERT" "INTO" identifier [ "(" identifier_list ")" ]
+                      "VALUES" "(" expression_list ")" ;
+
+update_statement    = "UPDATE" identifier "SET" assignment { "," assignment } [ where_clause ] ;
+assignment          = identifier "=" expression ;
+
+delete_statement    = "DELETE" [ "FROM" ] identifier [ where_clause ] ;
+
+select_statement    = "SELECT" select_item { "," select_item }
+                      [ into_clause ]
+                      [ "FROM" table_ref { join_clause } ]
+                      [ where_clause ]
+                      [ order_by_clause ] ;
+
+select_item         = "*"
+                    | qualified_identifier "." "*"
+                    | expression [ [ "AS" ] identifier ] ;
+
+into_clause         = "INTO" identifier { "," identifier } ;
+
+table_ref           = identifier [ [ "AS" ] identifier ] ;
+
+join_clause         = "INNER" "JOIN" table_ref "ON" expression ;
+
+where_clause        = "WHERE" expression ;
+
+order_by_clause     = "ORDER" "BY" order_item { "," order_item } ;
+order_item          = expression [ "ASC" | "DESC" ] ;
+
+(* ---------------- PL/SQL blocks ---------------- *)
+
+plsql_block         = [ "DECLARE" { declaration } ]
+                      "BEGIN" plsql_statement_list
+                      [ "EXCEPTION" { exception_handler } ]
+                      "END" [ identifier ] ;
+
+declaration         = variable_declaration
+                    | constant_declaration
+                    | cursor_declaration ;
+
+variable_declaration = identifier
+                       [ "CONSTANT" ]
+                       ( data_type [ "(" integer_literal ")" ]
+                       | anchored_type )
+                       [ "NOT" "NULL" ]
+                       [ ( ":=" | "DEFAULT" ) expression ]
+                       ";" ;
+
+constant_declaration = identifier "CONSTANT"
+                       ( data_type [ "(" integer_literal ")" ] | anchored_type )
+                       [ "NOT" "NULL" ]
+                       ( ":=" | "DEFAULT" ) expression
+                       ";" ;
+
+anchored_type       = qualified_identifier "%" "TYPE"
+                    | identifier "%" "TYPE" ;
+
+cursor_declaration  = "CURSOR" identifier "IS" select_statement ";" ;
+
+exception_handler   = "WHEN" exception_name "THEN" plsql_statement_list ;
+exception_name      = "NO_DATA_FOUND"
+                    | "TOO_MANY_ROWS"
+                    | "ZERO_DIVIDE"
+                    | "OTHERS"
+                    | identifier ;
+
+plsql_statement_list = { plsql_statement } ;
+
+plsql_statement     = assignment_statement
+                    | if_statement
+                    | loop_statement
+                    | while_statement
+                    | for_statement
+                    | exit_when_statement
+                    | return_statement
+                    | open_cursor_statement
+                    | fetch_cursor_statement
+                    | close_cursor_statement
+                    | procedure_call_statement
+                    | null_statement
+                    | nested_block_statement
+                    | sql_in_plsql_statement ;
+
+assignment_statement = identifier ":=" expression ";" ;
+
+if_statement        = "IF" expression "THEN" plsql_statement_list
+                      { "ELSIF" expression "THEN" plsql_statement_list }
+                      [ "ELSE" plsql_statement_list ]
+                      "END" "IF" ";" ;
+
+loop_statement      = "LOOP" plsql_statement_list "END" "LOOP" ";" ;
+
+while_statement     = "WHILE" expression "LOOP" plsql_statement_list "END" "LOOP" ";" ;
+
+for_statement       = "FOR" identifier "IN" [ "REVERSE" ] expression ".." expression
+                      "LOOP" plsql_statement_list "END" "LOOP" ";" ;
+
+exit_when_statement = "EXIT" "WHEN" expression ";" ;
+
+return_statement    = "RETURN" [ expression ] ";" ;
+
+open_cursor_statement = "OPEN" identifier ";" ;
+
+fetch_cursor_statement = "FETCH" identifier "INTO" identifier { "," identifier } ";" ;
+
+close_cursor_statement = "CLOSE" identifier ";" ;
+
+procedure_call_statement = qualified_identifier "(" [ expression_list ] ")" ";" ;
+(* DBMS_OUTPUT.PUT_LINE is represented as a qualified procedure call. *)
+
+null_statement      = "NULL" ";" ;
+
+nested_block_statement = plsql_block ";" ;
+
+sql_in_plsql_statement = insert_statement ";"
+                       | update_statement ";"
+                       | delete_statement ";"
+                       | select_statement ";" ;
+
+(* SELECT used inside PL/SQL must be SELECT ... INTO. The parser enforces this rule. *)
+
+(* ---------------- Stored subprograms ---------------- *)
+
+create_procedure    = "CREATE" [ "OR" "REPLACE" ] "PROCEDURE" identifier
+                      [ "(" parameter_def { "," parameter_def } ")" ]
+                      ( "IS" | "AS" )
+                      subprogram_body ;
+
+create_function     = "CREATE" [ "OR" "REPLACE" ] "FUNCTION" identifier
+                      [ "(" parameter_def { "," parameter_def } ")" ]
+                      "RETURN" data_type [ "(" integer_literal ")" ]
+                      ( "IS" | "AS" )
+                      subprogram_body ;
+
+parameter_def       = identifier [ parameter_mode ] ( data_type [ "(" integer_literal ")" ] | anchored_type ) ;
+parameter_mode      = "IN" "OUT" | "IN" | "OUT" ;
+
+subprogram_body     = plsql_block
+                    | "LANGUAGE" "JAVA" "NAME" string_literal ;
+
+(* ---------------- Java stored procedure DDL ---------------- *)
+
+create_java_source  = "CREATE" [ "OR" "REPLACE" ] [ "AND" "COMPILE" ] "JAVA" "SOURCE"
+                      "NAMED" string_literal
+                      "AS" string_literal ;
+
+(* The Java source string contains the full Java class/source text.
+   Compilation is performed by the built-in javax.tools.JavaCompiler. *)
+
+(* ---------------- Expressions ---------------- *)
+
+expression          = or_expression ;
+
+or_expression       = and_expression { "OR" and_expression } ;
+and_expression      = not_expression { "AND" not_expression } ;
+not_expression      = [ "NOT" ] comparison_expression ;
+
+comparison_expression = additive_expression
+                        [ comparison_operator additive_expression
+                        | "IS" [ "NOT" ] "NULL" ] ;
+
+comparison_operator = "=" | "<>" | "!=" | "<" | "<=" | ">" | ">=" ;
+
+additive_expression = multiplicative_expression { ( "+" | "-" | "||" ) multiplicative_expression } ;
+multiplicative_expression = unary_expression { ( "*" | "/" ) unary_expression } ;
+unary_expression    = [ "+" | "-" ] primary_expression ;
+
+primary_expression  = literal
+                    | function_call
+                    | cursor_attribute
+                    | qualified_identifier
+                    | identifier
+                    | "(" expression ")" ;
+
+function_call       = qualified_identifier "(" [ [ "DISTINCT" ] expression_list ] ")" ;
+
+cursor_attribute    = identifier "%" ( "FOUND" | "NOTFOUND" ) ;
+
+qualified_identifier = identifier "." identifier ;
+
+expression_list     = expression { "," expression } ;
+identifier_list     = identifier { "," identifier } ;
+
+(* ---------------- Lexical elements ---------------- *)
+
+data_type           = "NUMBER"
+                    | "VARCHAR2"
+                    | "BOOLEAN"
+                    | "DATE"
+                    | "INTEGER"
+                    | "INT"
+                    | "NUMERIC"
+                    | "DECIMAL"
+                    | "VARCHAR"
+                    | "CHAR"
+                    | "TIMESTAMP" ;
+
+literal             = number_literal
+                    | string_literal
+                    | "TRUE"
+                    | "FALSE"
+                    | "NULL" ;
+
+identifier          = letter { letter | digit | "_" | "$" | "#" }
+                    | quoted_identifier ;
+
+quoted_identifier   = "\"" { any_character_except_quote | "\"\"" } "\"" ;
+
+number_literal      = digit { digit } [ "." digit { digit } ] ;
+string_literal      = "'" { any_character_except_quote | "''" } "'" ;
+integer_literal     = digit { digit } ;
+
+letter              = "A" | ... | "Z" | "a" | ... | "z" ;
+digit               = "0" | ... | "9" ;
+
+(* Comments *)
+line_comment        = "--" { any_character_except_newline } newline ;
+block_comment       = "/*" { any_character } "*/" ;
+
+(* Terminators *)
+(* ";" terminates a SQL statement or PL/SQL unit.
+   "/" on a line terminates and triggers execution of a PL/SQL block or
+   CREATE ... PROCEDURE/FUNCTION/JAVA SOURCE unit in script/REPL mode. *)

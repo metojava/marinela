@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 5 — Step 3: the table lock manager &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 5 — Step 3: the table lock manager</h1>
+<p>The core concurrency class is <code>TableLockManager</code>.</p>
+<p>File: <code>src/main/java/com/plsqldb/engine/TableLockManager.java</code></p>
+<pre><code class="language-java">public final class TableLockManager {
+
+    private final ReentrantReadWriteLock global = new ReentrantReadWriteLock(true);
+    private final ConcurrentHashMap&lt;String, ReentrantLock&gt; tableLocks =
+            new ConcurrentHashMap&lt;&gt;();
+
+    public AutoCloseable lockGlobal() {
+        global.writeLock().lock();
+        return global.writeLock()::unlock;
+    }
+
+    public AutoCloseable lockGlobalRead() {
+        global.readLock().lock();
+        return global.readLock()::unlock;
+    }
+
+    public AutoCloseable lockTables(Collection&lt;String&gt; tableNames) {
+        if (tableNames == null || tableNames.isEmpty()) {
+            return lockGlobal();
+        }
+
+        Set&lt;String&gt; normalized = new LinkedHashSet&lt;&gt;();
+        for (String name : tableNames) {
+            if (name != null &amp;&amp; !name.isBlank()) {
+                normalized.add(name.toUpperCase(Locale.ROOT));
+            }
+        }
+        if (normalized.isEmpty()) {
+            return lockGlobal();
+        }
+
+        global.readLock().lock();
+
+        List&lt;String&gt; ordered = new ArrayList&lt;&gt;(normalized);
+        ordered.sort(Comparator.naturalOrder());
+
+        List&lt;ReentrantLock&gt; acquired = new ArrayList&lt;&gt;(ordered.size());
+        try {
+            for (String name : ordered) {
+                ReentrantLock lock =
+                        tableLocks.computeIfAbsent(name, k -&gt; new ReentrantLock(true));
+                lock.lock();
+                acquired.add(lock);
+            }
+        } catch (RuntimeException e) {
+            for (int i = acquired.size() - 1; i &gt;= 0; i--) {
+                acquired.get(i).unlock();
+            }
+            global.readLock().unlock();
+            throw e;
+        }
+
+        return () -&gt; {
+            for (int i = acquired.size() - 1; i &gt;= 0; i--) {
+                acquired.get(i).unlock();
+            }
+            global.readLock().unlock();
+        };
+    }
+}
+</code></pre>
+<p>Key details:</p>
+<ul>
+<li><code>ReentrantLock(true)</code> is a fair lock, so waiting writers are less likely to starve.</li>
+<li>Table names are uppercased so <code>employees</code>, <code>Employees</code>, and <code>EMPLOYEES</code> share one lock.</li>
+<li>Lock names are sorted before acquisition to avoid deadlocks when a statement touches two tables in a join.</li>
+<li>The global read lock prevents DDL from running while table work is in progress.</li>
+</ul>
+</article>
+<nav class="pager"><a class="prev" href="05-chapter-4-step-2-thread-local-dbms-output.html">&larr; Chapter 4 — Step 2: thread-local `DBMS_OUTPUT`</a><a class="home" href="index.html">Contents</a><a class="next" href="07-chapter-6-step-4-statement-level-lock-selection.html">Chapter 6 — Step 4: statement-level lock selection &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

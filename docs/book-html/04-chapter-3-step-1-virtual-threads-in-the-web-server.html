@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 3 — Step 1: virtual threads in the web server &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 3 — Step 1: virtual threads in the web server</h1>
+<p>The first change replaced the single platform-thread executor with a virtual-thread executor.</p>
+<p>File: <code>src/main/java/com/plsqldb/cli/WebApp.java</code></p>
+<pre><code class="language-java">// Request handler threads are virtual threads (Java 21+). Engine locking in
+// DatabaseEngine serializes writes to the same table while allowing writes
+// to different tables to proceed concurrently.
+this.server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+</code></pre>
+<p>The <code>synchronized</code> keywords were removed from <code>executeScript()</code> and <code>catalogJson()</code>:</p>
+<pre><code class="language-java">private ExecutionResponse executeScript(String script) {
+    // ...
+}
+
+private String catalogJson() {
+    // ...
+}
+</code></pre>
+<p>Why remove <code>synchronized</code>? Because it would serialize all requests again, defeating the purpose of virtual threads. Safety now comes from the engine locks.</p>
+<p>Virtual threads are cheap, so a blocked virtual thread waiting for a table lock does not consume a scarce platform thread.</p>
+</article>
+<nav class="pager"><a class="prev" href="03-chapter-2-the-concurrency-model.html">&larr; Chapter 2 — The concurrency model</a><a class="home" href="index.html">Contents</a><a class="next" href="05-chapter-4-step-2-thread-local-dbms-output.html">Chapter 4 — Step 2: thread-local `DBMS_OUTPUT` &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

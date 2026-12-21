@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 4 — Step 2: thread-local `DBMS_OUTPUT` &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 4 — Step 2: thread-local <code>DBMS_OUTPUT</code></h1>
+<p><code>DBMS_OUTPUT</code> used to be a single <code>ArrayList&lt;String&gt;</code>. With concurrent requests, output from two scripts could be mixed. The fix is to store the buffer in a <code>ThreadLocal</code>.</p>
+<p>File: <code>src/main/java/com/plsqldb/engine/DbmsOutput.java</code></p>
+<pre><code class="language-java">public final class DbmsOutput {
+    private final ThreadLocal&lt;List&lt;String&gt;&gt; lines = ThreadLocal.withInitial(ArrayList::new);
+    private volatile boolean enabled = true;
+
+    public void putLine(String line) {
+        if (enabled) {
+            lines.get().add(line == null ? &quot;&quot; : line);
+        }
+    }
+
+    public List&lt;String&gt; drainLines() {
+        List&lt;String&gt; current = lines.get();
+        List&lt;String&gt; copy = new ArrayList&lt;&gt;(current);
+        current.clear();
+        return copy;
+    }
+}
+</code></pre>
+<p><code>enabled</code> is <code>volatile</code> so enable/disable changes are visible across threads. Each thread drains only its own output buffer.</p>
+</article>
+<nav class="pager"><a class="prev" href="04-chapter-3-step-1-virtual-threads-in-the-web-server.html">&larr; Chapter 3 — Step 1: virtual threads in the web server</a><a class="home" href="index.html">Contents</a><a class="next" href="06-chapter-5-step-3-the-table-lock-manager.html">Chapter 5 — Step 3: the table lock manager &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

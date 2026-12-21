@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 16 — Using the new features &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 16 — Using the new features</h1>
+<h3>CLI</h3>
+<pre><code class="language-bash">mvn -q -DskipTests exec:java &quot;-Dexec.args=--cli&quot;
+</code></pre>
+<p>Then type:</p>
+<pre><code class="language-sql">CREATE TABLE demo (id NUMBER, name VARCHAR2(50));
+
+BEGIN TRANSACTION;
+INSERT INTO demo (id, name) VALUES (1, 'Alice');
+INSERT INTO demo (id, name) VALUES (2, 'Bob');
+SAVEPOINT s1;
+UPDATE demo SET name = 'Bobby' WHERE id = 2;
+ROLLBACK TO SAVEPOINT s1;
+COMMIT;
+
+SELECT id, name FROM demo ORDER BY id;
+</code></pre>
+<h3>Web API</h3>
+<p>Start the web mode:</p>
+<pre><code class="language-bash">mvn -q -DskipTests exec:java &quot;-Dexec.args=--web --port 8080 --data .plsqldb-data&quot;
+</code></pre>
+<p>Execute a committed transaction:</p>
+<pre><code class="language-bash">curl -X POST http://localhost:8080/api/execute ^
+  -H &quot;Content-Type: application/json&quot; ^
+  -d &quot;{\&quot;script\&quot;:\&quot;BEGIN TRANSACTION; INSERT INTO demo (id, name) VALUES (3, 'Carol'); COMMIT;\&quot;}&quot;
+</code></pre>
+<p>Execute an uncommitted transaction:</p>
+<pre><code class="language-bash">curl -X POST http://localhost:8080/api/execute ^
+  -H &quot;Content-Type: application/json&quot; ^
+  -d &quot;{\&quot;script\&quot;:\&quot;BEGIN TRANSACTION; INSERT INTO demo (id, name) VALUES (4, 'Dave');\&quot;}&quot;
+</code></pre>
+<p>The second script does not leave data behind, because the web request boundary rolls back uncommitted work.</p>
+<h3>Java connector</h3>
+<pre><code class="language-java">try (MarinelaConnector client = new MarinelaConnector(&quot;http://localhost:8080&quot;)) {
+    MarinelaResult result = client.execute(&quot;&quot;&quot;
+        BEGIN TRANSACTION;
+        INSERT INTO demo (id, name) VALUES (5, 'Eve');
+        COMMIT;
+        &quot;&quot;&quot;);
+    System.out.println(result.ok);
+}
+</code></pre>
+<h3>Python connector</h3>
+<pre><code class="language-python">from marinela_connector import MarinelaClient
+
+client = MarinelaClient(&quot;http://localhost:8080&quot;)
+result = client.execute(&quot;&quot;&quot;
+BEGIN TRANSACTION;
+INSERT INTO demo (id, name) VALUES (6, 'Frank');
+COMMIT;
+&quot;&quot;&quot;)
+
+for stmt in result.statements:
+    print(stmt.message)
+</code></pre>
+</article>
+<nav class="pager"><a class="prev" href="16-chapter-15-step-13-testing.html">&larr; Chapter 15 — Step 13: testing</a><a class="home" href="index.html">Contents</a><a class="next" href="18-chapter-17-files-changed.html">Chapter 17 — Files changed &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

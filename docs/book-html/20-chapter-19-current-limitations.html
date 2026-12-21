@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 19 — Current limitations &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 19 — Current limitations</h1>
+<p>This is a lightweight transaction model, not a full ACID RDBMS implementation.</p>
+<p>Important limitations:</p>
+<ul>
+<li>No MVCC and no read-committed snapshots. Isolation is achieved with locks.</li>
+<li>Locks are table-level, not row-level.</li>
+<li><code>SELECT</code> inside a transaction also holds its table locks until commit or rollback.</li>
+<li>DDL, stored procedures/functions, Java source compilation, and PL/SQL blocks are not allowed inside a transaction.</li>
+<li>No distributed transactions.</li>
+<li>No write-ahead log or crash recovery beyond atomic catalog file replacement.</li>
+<li>Web transactions cannot span multiple HTTP requests; each request is a session boundary.</li>
+<li>CLI transactions remain open until explicitly committed or rolled back.</li>
+<li>Savepoint names are case-insensitive and stored as a stack index.</li>
+<li>Concurrent commits are serialized through <code>persistLock</code>.</li>
+</ul>
+</article>
+<nav class="pager"><a class="prev" href="19-chapter-18-bugs-found-and-fixed-during-implementation.html">&larr; Chapter 18 — Bugs found and fixed during implementation</a><a class="home" href="index.html">Contents</a><a class="next" href="21-chapter-20-possible-next-improvements.html">Chapter 20 — Possible next improvements &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

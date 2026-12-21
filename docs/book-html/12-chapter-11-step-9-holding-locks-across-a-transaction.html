@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 11 — Step 9: holding locks across a transaction &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 11 — Step 9: holding locks across a transaction</h1>
+<p>A normal statement releases its locks as soon as it finishes. A transaction must hold locks until commit or rollback.</p>
+<p>File: <code>src/main/java/com/plsqldb/engine/HeldLocks.java</code></p>
+<pre><code class="language-java">final class HeldLocks implements AutoCloseable {
+    private final List&lt;AutoCloseable&gt; scopes = new ArrayList&lt;&gt;();
+    private final Set&lt;String&gt; tables = new LinkedHashSet&lt;&gt;();
+
+    boolean hasTables(Set&lt;String&gt; normalizedNames) {
+        return tables.containsAll(normalizedNames);
+    }
+
+    void add(AutoCloseable scope, Set&lt;String&gt; normalizedNames) {
+        scopes.add(scope);
+        tables.addAll(normalizedNames);
+    }
+
+    @Override
+    public void close() {
+        for (int i = scopes.size() - 1; i &gt;= 0; i--) {
+            try {
+                scopes.get(i).close();
+            } catch (Exception ignored) {
+                // lock release should not fail
+            }
+        }
+        scopes.clear();
+        tables.clear();
+    }
+}
+</code></pre>
+<p>In <code>DatabaseEngine</code>, an active transaction keeps the lock scope:</p>
+<pre><code class="language-java">if (transactions.isActive()) {
+    if (isTransactionUnsupported(statement)) {
+        throw DatabaseException.internal(
+                &quot;DDL, stored programs, and PL/SQL blocks are not allowed inside a transaction&quot;);
+    }
+
+    HeldLocks held = heldLocks.get();
+    if (held == null) {
+        held = new HeldLocks();
+        heldLocks.set(held);
+    }
+
+    List&lt;String&gt; names =
+            statement instanceof SqlStatement sql ? tablesTouchedBy(sql) : List.of();
+    Set&lt;String&gt; normalized = normalize(names);
+
+    if (!held.hasTables(normalized)) {
+        AutoCloseable scope = lockManager.lockTables(names);
+        held.add(scope, normalized);
+    }
+
+    return executeInternal(statement);
+}
+</code></pre>
+<p>The current implementation intentionally disallows DDL, stored program definitions, and PL/SQL blocks inside a transaction. This avoids lock upgrades and keeps the undo model simple.</p>
+</article>
+<nav class="pager"><a class="prev" href="11-chapter-10-step-8-row-value-equality.html">&larr; Chapter 10 — Step 8: row value equality</a><a class="home" href="index.html">Contents</a><a class="next" href="13-chapter-12-step-10-recording-dml-changes.html">Chapter 12 — Step 10: recording DML changes &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

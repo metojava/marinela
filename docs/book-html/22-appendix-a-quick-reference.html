@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appendix A — Quick reference &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Appendix A — Quick reference</h1>
+<h3>Transaction SQL</h3>
+<pre><code class="language-sql">BEGIN TRANSACTION;
+START TRANSACTION;
+COMMIT;
+ROLLBACK;
+SAVEPOINT name;
+ROLLBACK TO SAVEPOINT name;
+</code></pre>
+<h3>Concurrency rules</h3>
+<ul>
+<li>Different tables: concurrent.</li>
+<li>Same table: serialized.</li>
+<li>DDL/catalog changes: globally serialized.</li>
+<li>PL/SQL blocks: globally serialized.</li>
+<li><code>DBMS_OUTPUT</code>: per-thread.</li>
+<li>Web/GUI run without <code>COMMIT</code>: rolled back at request/run end.</li>
+<li>CLI transaction without <code>COMMIT</code>: stays open until user commits or rolls back.</li>
+</ul>
+<h3>Build and test</h3>
+<pre><code class="language-bash">mvn -q -DskipTests compile
+mvn -q test
+</code></pre>
+<h3>Run modes</h3>
+<pre><code class="language-bash">mvn -q -DskipTests exec:java &quot;-Dexec.args=--cli&quot;
+mvn -q -DskipTests exec:java &quot;-Dexec.args=--gui&quot;
+mvn -q -DskipTests exec:java &quot;-Dexec.args=--web --port 8080 --data .plsqldb-data&quot;
+</code></pre>
+</article>
+<nav class="pager"><a class="prev" href="21-chapter-20-possible-next-improvements.html">&larr; Chapter 20 — Possible next improvements</a><a class="home" href="index.html">Contents</a><span class="next disabled">Next &rarr;</span></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 9 — Step 7: the transaction undo log &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 9 — Step 7: the transaction undo log</h1>
+<p>The transaction manager is intentionally small. It records before/after images of rows changed by DML and replays them in reverse on rollback.</p>
+<p>File: <code>src/main/java/com/plsqldb/engine/TransactionManager.java</code></p>
+<pre><code class="language-java">public final class TransactionManager {
+
+    public enum ChangeType { INSERT, UPDATE, DELETE }
+
+    public record UndoEntry(Table table, ChangeType type, Row before, Row after) {}
+
+    private static final class TxState {
+        final List&lt;UndoEntry&gt; undo = new ArrayList&lt;&gt;();
+        final Deque&lt;NamedSavepoint&gt; savepoints = new ArrayDeque&lt;&gt;();
+    }
+
+    private record NamedSavepoint(String name, int undoIndex) {}
+
+    private final ThreadLocal&lt;TxState&gt; current = new ThreadLocal&lt;&gt;();
+
+    public boolean isActive() {
+        return current.get() != null;
+    }
+
+    public void begin() {
+        if (isActive()) {
+            throw DatabaseException.internal(&quot;Transaction already active&quot;);
+        }
+        current.set(new TxState());
+    }
+
+    public void recordInsert(Table table, Row inserted) {
+        TxState s = current.get();
+        if (s != null) {
+            s.undo.add(new UndoEntry(
+                    table, ChangeType.INSERT, null, Row.copyOf(inserted)));
+        }
+    }
+
+    public void recordUpdate(Table table, Row before, Row after) {
+        TxState s = current.get();
+        if (s != null) {
+            s.undo.add(new UndoEntry(
+                    table, ChangeType.UPDATE, Row.copyOf(before), Row.copyOf(after)));
+        }
+    }
+
+    public void recordDelete(Table table, Row deleted) {
+        TxState s = current.get();
+        if (s != null) {
+            s.undo.add(new UndoEntry(
+                    table, ChangeType.DELETE, Row.copyOf(deleted), null));
+        }
+    }
+}
+</code></pre>
+<p>Rollback replays undo entries in reverse order:</p>
+<pre><code class="language-java">private void undoEntries(TxState s, int fromIndex) {
+    List&lt;UndoEntry&gt; entries = s.undo;
+
+    for (int i = entries.size() - 1; i &gt;= fromIndex; i--) {
+        UndoEntry e = entries.get(i);
+        switch (e.type()) {
+            case INSERT -&gt; e.table().deleteRows(List.of(e.after()));
+            case UPDATE -&gt; e.table().replaceRow(e.after(), e.before());
+            case DELETE -&gt; e.table().insert(e.before());
+        }
+    }
+
+    while (entries.size() &gt; fromIndex) {
+        entries.remove(entries.size() - 1);
+    }
+}
+</code></pre>
+<p>Savepoints store an index into the undo log:</p>
+<pre><code class="language-java">public void savepoint(String name) {
+    TxState s = require();
+    s.savepoints.push(new NamedSavepoint(name, s.undo.size()));
+}
+
+public void rollbackTo(String name) {
+    TxState s = require();
+
+    NamedSavepoint target = null;
+    for (NamedSavepoint sp : s.savepoints) {
+        if (sp.name().equalsIgnoreCase(name)) {
+            target = sp;
+            break;
+        }
+    }
+
+    if (target == null) {
+        throw DatabaseException.internal(&quot;Savepoint not found: &quot; + name);
+    }
+
+    undoEntries(s, target.undoIndex());
+
+    while (!s.savepoints.isEmpty() &amp;&amp; !s.savepoints.peek().equals(target)) {
+        s.savepoints.pop();
+    }
+}
+</code></pre>
+<p>Transaction state is <code>ThreadLocal</code>, so a CLI session, GUI run, and web request do not share it.</p>
+</article>
+<nav class="pager"><a class="prev" href="09-chapter-8-step-6-lexer-parser-and-ast-changes.html">&larr; Chapter 8 — Step 6: lexer, parser, and AST changes</a><a class="home" href="index.html">Contents</a><a class="next" href="11-chapter-10-step-8-row-value-equality.html">Chapter 10 — Step 8: row value equality &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

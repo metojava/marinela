@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 2 — The concurrency model &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 2 — The concurrency model</h1>
+<p>Marinela has one <code>DatabaseEngine</code> object per process/session. The engine owns a shared <code>Catalog</code>, and the catalog owns the tables. This means concurrency control belongs inside the engine, not in the HTTP layer.</p>
+<p>The final model has four parts:</p>
+<ol>
+<li><strong>Virtual request threads.</strong> The web server uses one virtual thread per HTTP request.</li>
+<li><strong>Table locks.</strong> Each table name maps to a fair <code>ReentrantLock</code>.</li>
+<li><strong>Global read/write lock.</strong> DDL and catalog-wide operations take the global write lock; table-scoped work takes the global read lock.</li>
+<li><strong>Thread-local state.</strong> <code>DBMS_OUTPUT</code> and active transaction state are stored per thread.</li>
+</ol>
+<p>The important consequence is that locking is table-scoped, not row-scoped. If session A writes to <code>employees</code> and session B writes to <code>departments</code>, both can proceed. If both write to <code>employees</code>, the second waits.</p>
+</article>
+<nav class="pager"><a class="prev" href="02-chapter-1-the-starting-point.html">&larr; Chapter 1 — The starting point</a><a class="home" href="index.html">Contents</a><a class="next" href="04-chapter-3-step-1-virtual-threads-in-the-web-server.html">Chapter 3 — Step 1: virtual threads in the web server &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adding Multithreading and Transaction Support to Marinela</title>
+<style>
+:root {
+  --bg: #fbfaf7;
+  --fg: #23211d;
+  --muted: #6b665d;
+  --accent: #b4531f;
+  --accent-soft: #f3e6dc;
+  --rule: #e3ded4;
+  --code-bg: #f4f1ea;
+  --code-fg: #2b2a26;
+  --inline-bg: #efe9df;
+  --toc-bg: #fffdf9;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  line-height: 1.7;
+}
+.wrap {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 6rem;
+}
+header.book-head {
+  border-bottom: 3px double var(--rule);
+  margin-bottom: 2rem;
+  padding-bottom: 1.25rem;
+}
+header.book-head .kicker {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 600;
+}
+header.book-head .meta {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+nav.toc {
+  background: var(--toc-bg);
+  border: 1px solid var(--rule);
+  border-left: 5px solid var(--accent);
+  padding: 1rem 1.5rem;
+  margin: 0 0 2.5rem;
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+nav.toc h2 {
+  margin: 0 0 0.6rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: none;
+  padding: 0;
+}
+nav.toc ul { margin: 0; padding-left: 1.1rem; }
+nav.toc ul ul { padding-left: 1rem; }
+nav.toc li { margin: 0.15rem 0; }
+nav.toc a { color: var(--fg); text-decoration: none; }
+nav.toc a:hover { color: var(--accent); text-decoration: underline; }
+article h1 {
+  font-size: 2.1rem;
+  line-height: 1.2;
+  margin: 0 0 0.4rem;
+}
+article h1 + p { color: var(--muted); font-style: italic; }
+article h2 {
+  font-size: 1.55rem;
+  margin: 3rem 0 0.9rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--rule);
+}
+article h3 {
+  font-size: 1.2rem;
+  margin: 2rem 0 0.6rem;
+}
+article h4 { font-size: 1.05rem; margin: 1.5rem 0 0.5rem; }
+article p { margin: 0.8rem 0; }
+article a { color: var(--accent); }
+article ul, article ol { padding-left: 1.5rem; }
+article li { margin: 0.25rem 0; }
+article blockquote {
+  margin: 1.25rem 0;
+  padding: 0.4rem 1.1rem;
+  border-left: 4px solid var(--accent);
+  background: var(--accent-soft);
+  color: #4a3a2e;
+}
+article hr { border: none; border-top: 1px solid var(--rule); margin: 2rem 0; }
+code {
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+  font-size: 0.86em;
+  background: var(--inline-bg);
+  padding: 0.12em 0.35em;
+  border-radius: 3px;
+}
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.9rem 1.1rem;
+  overflow-x: auto;
+  line-height: 1.45;
+  margin: 1rem 0 1.5rem;
+}
+pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.84rem;
+  color: var(--code-fg);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1rem 0 1.5rem;
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 0.92rem;
+}
+th, td { border: 1px solid var(--rule); padding: 0.4rem 0.7rem; text-align: left; }
+th { background: var(--accent-soft); }
+footer.book-foot {
+  margin-top: 4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .wrap { padding: 1.25rem 0.9rem 4rem; }
+  pre { padding: 0.7rem; }
+}
+@media print {
+  nav.toc { break-inside: avoid; }
+  pre { white-space: pre-wrap; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker">Marinela / PLSQLDB &mdash; Build Book</div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<nav class="toc">
+<h2>Contents</h2>
+<div class="toc">
+<ul>
+<li><a href="#about-this-book">About this book</a></li>
+<li><a href="#chapter-1-the-starting-point">Chapter 1 — The starting point</a></li>
+<li><a href="#chapter-2-the-concurrency-model">Chapter 2 — The concurrency model</a></li>
+<li><a href="#chapter-3-step-1-virtual-threads-in-the-web-server">Chapter 3 — Step 1: virtual threads in the web server</a></li>
+<li><a href="#chapter-4-step-2-thread-local-dbms_output">Chapter 4 — Step 2: thread-local DBMS_OUTPUT</a></li>
+<li><a href="#chapter-5-step-3-the-table-lock-manager">Chapter 5 — Step 3: the table lock manager</a></li>
+<li><a href="#chapter-6-step-4-statement-level-lock-selection">Chapter 6 — Step 4: statement-level lock selection</a></li>
+<li><a href="#chapter-7-step-5-transaction-syntax">Chapter 7 — Step 5: transaction syntax</a></li>
+<li><a href="#chapter-8-step-6-lexer-parser-and-ast-changes">Chapter 8 — Step 6: lexer, parser, and AST changes</a><ul>
+<li><a href="#new-token-types">New token types</a></li>
+<li><a href="#new-ast-node">New AST node</a></li>
+<li><a href="#parser-changes">Parser changes</a></li>
+</ul>
+</li>
+<li><a href="#chapter-9-step-7-the-transaction-undo-log">Chapter 9 — Step 7: the transaction undo log</a></li>
+<li><a href="#chapter-10-step-8-row-value-equality">Chapter 10 — Step 8: row value equality</a></li>
+<li><a href="#chapter-11-step-9-holding-locks-across-a-transaction">Chapter 11 — Step 9: holding locks across a transaction</a></li>
+<li><a href="#chapter-12-step-10-recording-dml-changes">Chapter 12 — Step 10: recording DML changes</a><ul>
+<li><a href="#insert">Insert</a></li>
+<li><a href="#update">Update</a></li>
+<li><a href="#delete">Delete</a></li>
+</ul>
+</li>
+<li><a href="#chapter-13-step-11-commit-rollback-and-persistence">Chapter 13 — Step 11: commit, rollback, and persistence</a></li>
+<li><a href="#chapter-14-step-12-session-cleanup">Chapter 14 — Step 12: session cleanup</a></li>
+<li><a href="#chapter-15-step-13-testing">Chapter 15 — Step 13: testing</a></li>
+<li><a href="#chapter-16-using-the-new-features">Chapter 16 — Using the new features</a><ul>
+<li><a href="#cli">CLI</a></li>
+<li><a href="#web-api">Web API</a></li>
+<li><a href="#java-connector">Java connector</a></li>
+<li><a href="#python-connector">Python connector</a></li>
+</ul>
+</li>
+<li><a href="#chapter-17-files-changed">Chapter 17 — Files changed</a></li>
+<li><a href="#chapter-18-bugs-found-and-fixed-during-implementation">Chapter 18 — Bugs found and fixed during implementation</a><ul>
+<li><a href="#sealed-interface-error">Sealed interface error</a></li>
+<li><a href="#missing-imports">Missing imports</a></li>
+<li><a href="#rollback-could-not-find-rows">Rollback could not find rows</a></li>
+<li><a href="#uncommitted-data-could-be-persisted">Uncommitted data could be persisted</a></li>
+<li><a href="#lock-upgrade-deadlock-risk">Lock upgrade deadlock risk</a></li>
+<li><a href="#gui-transaction-leak">GUI transaction leak</a></li>
+</ul>
+</li>
+<li><a href="#chapter-19-current-limitations">Chapter 19 — Current limitations</a></li>
+<li><a href="#chapter-20-possible-next-improvements">Chapter 20 — Possible next improvements</a></li>
+<li><a href="#appendix-a-quick-reference">Appendix A — Quick reference</a><ul>
+<li><a href="#transaction-sql">Transaction SQL</a></li>
+<li><a href="#concurrency-rules">Concurrency rules</a></li>
+<li><a href="#build-and-test">Build and test</a></li>
+<li><a href="#run-modes">Run modes</a></li>
+</ul>
+</li>
+</ul>
+</div>
+
+</nav>
+<article>
+<h1 id="adding-multithreading-and-transaction-support-to-marinela">Adding Multithreading and Transaction Support to Marinela</h1>
+<p>A practical build book for the PLSQLDB / Marinela Java database engine</p>
+<p>Version 1.0 — December 2026</p>
+<h2 id="about-this-book">About this book</h2>
+<p>This book explains how multithreading and transaction support were added to <strong>Marinela</strong>, the lightweight Java 21 RDBMS in this repository. It is written as a build log and tutorial: each chapter describes a problem, the design decision, the code that was added, and how the result is tested.</p>
+<p>The target reader is a developer who already knows the basics of Java and SQL and wants to understand the implementation rather than only the user-facing syntax.</p>
+<p>By the end you will understand:</p>
+<ul>
+<li>why the web server was moved from one platform thread to Java 21 virtual threads;</li>
+<li>how per-table locks allow writes to different tables to run concurrently;</li>
+<li>how <code>DBMS_OUTPUT</code> was made thread-local;</li>
+<li>how <code>BEGIN TRANSACTION</code>, <code>COMMIT</code>, <code>ROLLBACK</code>, <code>SAVEPOINT</code>, and <code>ROLLBACK TO SAVEPOINT</code> were parsed and executed;</li>
+<li>how undo logging, held locks, and persistence interact;</li>
+<li>what the implementation intentionally does <strong>not</strong> do yet.</li>
+</ul>
+<h2 id="chapter-1-the-starting-point">Chapter 1 — The starting point</h2>
+<p>Before these changes, Marinela had a working SQL/PLSQL engine, a CLI, a Swing GUI, and a web/REST mode. The web server used a single executor thread:</p>
+<pre><code class="language-java">this.server.setExecutor(Executors.newSingleThreadExecutor(r -&gt; {
+    Thread t = new Thread(r, &quot;plsqldb-web&quot;);
+    t.setDaemon(false);
+    return t;
+}));
+</code></pre>
+<p>This was safe, but strictly serial. One slow script blocked every other request. The engine also had no transaction statements: each <code>INSERT</code>, <code>UPDATE</code>, and <code>DELETE</code> persisted immediately.</p>
+<p>The goal was not to turn Marinela into a full production RDBMS. The goal was to add a small, understandable concurrency and transaction layer with clear rules:</p>
+<ul>
+<li>writes to <strong>different tables</strong> may run at the same time;</li>
+<li>writes to the <strong>same table</strong> are serialized;</li>
+<li>a transaction can be committed or rolled back;</li>
+<li>savepoints can roll back part of a transaction;</li>
+<li>persistence happens only at commit for transactional writes;</li>
+<li>CLI, GUI, and web sessions do not accidentally share transaction state.</li>
+</ul>
+<h2 id="chapter-2-the-concurrency-model">Chapter 2 — The concurrency model</h2>
+<p>Marinela has one <code>DatabaseEngine</code> object per process/session. The engine owns a shared <code>Catalog</code>, and the catalog owns the tables. This means concurrency control belongs inside the engine, not in the HTTP layer.</p>
+<p>The final model has four parts:</p>
+<ol>
+<li><strong>Virtual request threads.</strong> The web server uses one virtual thread per HTTP request.</li>
+<li><strong>Table locks.</strong> Each table name maps to a fair <code>ReentrantLock</code>.</li>
+<li><strong>Global read/write lock.</strong> DDL and catalog-wide operations take the global write lock; table-scoped work takes the global read lock.</li>
+<li><strong>Thread-local state.</strong> <code>DBMS_OUTPUT</code> and active transaction state are stored per thread.</li>
+</ol>
+<p>The important consequence is that locking is table-scoped, not row-scoped. If session A writes to <code>employees</code> and session B writes to <code>departments</code>, both can proceed. If both write to <code>employees</code>, the second waits.</p>
+<h2 id="chapter-3-step-1-virtual-threads-in-the-web-server">Chapter 3 — Step 1: virtual threads in the web server</h2>
+<p>The first change replaced the single platform-thread executor with a virtual-thread executor.</p>
+<p>File: <code>src/main/java/com/plsqldb/cli/WebApp.java</code></p>
+<pre><code class="language-java">// Request handler threads are virtual threads (Java 21+). Engine locking in
+// DatabaseEngine serializes writes to the same table while allowing writes
+// to different tables to proceed concurrently.
+this.server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+</code></pre>
+<p>The <code>synchronized</code> keywords were removed from <code>executeScript()</code> and <code>catalogJson()</code>:</p>
+<pre><code class="language-java">private ExecutionResponse executeScript(String script) {
+    // ...
+}
+
+private String catalogJson() {
+    // ...
+}
+</code></pre>
+<p>Why remove <code>synchronized</code>? Because it would serialize all requests again, defeating the purpose of virtual threads. Safety now comes from the engine locks.</p>
+<p>Virtual threads are cheap, so a blocked virtual thread waiting for a table lock does not consume a scarce platform thread.</p>
+<h2 id="chapter-4-step-2-thread-local-dbms_output">Chapter 4 — Step 2: thread-local <code>DBMS_OUTPUT</code></h2>
+<p><code>DBMS_OUTPUT</code> used to be a single <code>ArrayList&lt;String&gt;</code>. With concurrent requests, output from two scripts could be mixed. The fix is to store the buffer in a <code>ThreadLocal</code>.</p>
+<p>File: <code>src/main/java/com/plsqldb/engine/DbmsOutput.java</code></p>
+<pre><code class="language-java">public final class DbmsOutput {
+    private final ThreadLocal&lt;List&lt;String&gt;&gt; lines = ThreadLocal.withInitial(ArrayList::new);
+    private volatile boolean enabled = true;
+
+    public void putLine(String line) {
+        if (enabled) {
+            lines.get().add(line == null ? &quot;&quot; : line);
+        }
+    }
+
+    public List&lt;String&gt; drainLines() {
+        List&lt;String&gt; current = lines.get();
+        List&lt;String&gt; copy = new ArrayList&lt;&gt;(current);
+        current.clear();
+        return copy;
+    }
+}
+</code></pre>
+<p><code>enabled</code> is <code>volatile</code> so enable/disable changes are visible across threads. Each thread drains only its own output buffer.</p>
+<h2 id="chapter-5-step-3-the-table-lock-manager">Chapter 5 — Step 3: the table lock manager</h2>
+<p>The core concurrency class is <code>TableLockManager</code>.</p>
+<p>File: <code>src/main/java/com/plsqldb/engine/TableLockManager.java</code></p>
+<pre><code class="language-java">public final class TableLockManager {
+
+    private final ReentrantReadWriteLock global = new ReentrantReadWriteLock(true);
+    private final ConcurrentHashMap&lt;String, ReentrantLock&gt; tableLocks =
+            new ConcurrentHashMap&lt;&gt;();
+
+    public AutoCloseable lockGlobal() {
+        global.writeLock().lock();
+        return global.writeLock()::unlock;
+    }
+
+    public AutoCloseable lockGlobalRead() {
+        global.readLock().lock();
+        return global.readLock()::unlock;
+    }
+
+    public AutoCloseable lockTables(Collection&lt;String&gt; tableNames) {
+        if (tableNames == null || tableNames.isEmpty()) {
+            return lockGlobal();
+        }
+
+        Set&lt;String&gt; normalized = new LinkedHashSet&lt;&gt;();
+        for (String name : tableNames) {
+            if (name != null &amp;&amp; !name.isBlank()) {
+                normalized.add(name.toUpperCase(Locale.ROOT));
+            }
+        }
+        if (normalized.isEmpty()) {
+            return lockGlobal();
+        }
+
+        global.readLock().lock();
+
+        List&lt;String&gt; ordered = new ArrayList&lt;&gt;(normalized);
+        ordered.sort(Comparator.naturalOrder());
+
+        List&lt;ReentrantLock&gt; acquired = new ArrayList&lt;&gt;(ordered.size());
+        try {
+            for (String name : ordered) {
+                ReentrantLock lock =
+                        tableLocks.computeIfAbsent(name, k -&gt; new ReentrantLock(true));
+                lock.lock();
+                acquired.add(lock);
+            }
+        } catch (RuntimeException e) {
+            for (int i = acquired.size() - 1; i &gt;= 0; i--) {
+                acquired.get(i).unlock();
+            }
+            global.readLock().unlock();
+            throw e;
+        }
+
+        return () -&gt; {
+            for (int i = acquired.size() - 1; i &gt;= 0; i--) {
+                acquired.get(i).unlock();
+            }
+            global.readLock().unlock();
+        };
+    }
+}
+</code></pre>
+<p>Key details:</p>
+<ul>
+<li><code>ReentrantLock(true)</code> is a fair lock, so waiting writers are less likely to starve.</li>
+<li>Table names are uppercased so <code>employees</code>, <code>Employees</code>, and <code>EMPLOYEES</code> share one lock.</li>
+<li>Lock names are sorted before acquisition to avoid deadlocks when a statement touches two tables in a join.</li>
+<li>The global read lock prevents DDL from running while table work is in progress.</li>
+</ul>
+<h2 id="chapter-6-step-4-statement-level-lock-selection">Chapter 6 — Step 4: statement-level lock selection</h2>
+<p><code>DatabaseEngine.execute()</code> decides which locks to take.</p>
+<p>For normal statements:</p>
+<pre><code class="language-java">if (isGlobalOperation(statement)) {
+    try (AutoCloseable ignored = lockManager.lockGlobal()) {
+        return executeInternal(statement);
+    }
+}
+
+if (statement instanceof SqlStatement sql) {
+    try (AutoCloseable ignored = lockManager.lockTables(tablesTouchedBy(sql))) {
+        return executeInternal(statement);
+    }
+}
+</code></pre>
+<p><code>tablesTouchedBy()</code> extracts table names from the AST:</p>
+<pre><code class="language-java">private List&lt;String&gt; tablesTouchedBy(SqlStatement statement) {
+    List&lt;String&gt; names = new ArrayList&lt;&gt;();
+    if (statement instanceof InsertStmt s) {
+        addName(names, s.tableName());
+    } else if (statement instanceof UpdateStmt s) {
+        addName(names, s.tableName());
+    } else if (statement instanceof DeleteStmt s) {
+        addName(names, s.tableName());
+    } else if (statement instanceof SelectStmt s) {
+        if (s.from() != null) {
+            addName(names, s.from().tableName());
+        }
+        for (JoinClause j : s.joins()) {
+            addName(names, j.table().tableName());
+        }
+    }
+    return names;
+}
+</code></pre>
+<p>Global operations are DDL, stored program definitions, Java source compilation, and PL/SQL blocks:</p>
+<pre><code class="language-java">private boolean isGlobalOperation(Statement statement) {
+    return statement instanceof CreateProcedureStmt
+            || statement instanceof CreateFunctionStmt
+            || statement instanceof CreateJavaSourceStmt
+            || statement instanceof CreateTableStmt
+            || statement instanceof DropTableStmt
+            || statement instanceof PlsqlBlock;
+}
+</code></pre>
+<h2 id="chapter-7-step-5-transaction-syntax">Chapter 7 — Step 5: transaction syntax</h2>
+<p>Transactions are exposed through SQL-like statements:</p>
+<pre><code class="language-sql">BEGIN TRANSACTION;
+-- or: START TRANSACTION;
+
+INSERT INTO accounts (id, balance) VALUES (1, 100);
+INSERT INTO accounts (id, balance) VALUES (2, 200);
+
+SAVEPOINT before_adjustment;
+
+UPDATE accounts SET balance = 50 WHERE id = 1;
+
+ROLLBACK TO SAVEPOINT before_adjustment;
+
+COMMIT;
+</code></pre>
+<p>A full rollback example:</p>
+<pre><code class="language-sql">BEGIN TRANSACTION;
+DELETE FROM accounts WHERE id = 2;
+UPDATE accounts SET balance = 999 WHERE id = 1;
+ROLLBACK;
+</code></pre>
+<p>Supported transaction statements:</p>
+<ul>
+<li><code>BEGIN TRANSACTION</code></li>
+<li><code>START TRANSACTION</code></li>
+<li><code>COMMIT</code></li>
+<li><code>ROLLBACK</code></li>
+<li><code>SAVEPOINT name</code></li>
+<li><code>ROLLBACK TO SAVEPOINT name</code></li>
+</ul>
+<h2 id="chapter-8-step-6-lexer-parser-and-ast-changes">Chapter 8 — Step 6: lexer, parser, and AST changes</h2>
+<h3 id="new-token-types">New token types</h3>
+<p>File: <code>src/main/java/com/plsqldb/parser/TokenType.java</code></p>
+<pre><code class="language-java">TRANSACTION,
+COMMIT,
+ROLLBACK,
+SAVEPOINT,
+START,
+TO
+</code></pre>
+<p>File: <code>src/main/java/com/plsqldb/parser/Lexer.java</code></p>
+<pre><code class="language-java">KEYWORDS.put(&quot;TRANSACTION&quot;, TokenType.TRANSACTION);
+KEYWORDS.put(&quot;COMMIT&quot;, TokenType.COMMIT);
+KEYWORDS.put(&quot;ROLLBACK&quot;, TokenType.ROLLBACK);
+KEYWORDS.put(&quot;SAVEPOINT&quot;, TokenType.SAVEPOINT);
+KEYWORDS.put(&quot;START&quot;, TokenType.START);
+KEYWORDS.put(&quot;TO&quot;, TokenType.TO);
+</code></pre>
+<h3 id="new-ast-node">New AST node</h3>
+<p>File: <code>src/main/java/com/plsqldb/ast/TransactionStmt.java</code></p>
+<pre><code class="language-java">public record TransactionStmt(
+        Kind kind,
+        String savepointName,
+        SourcePos pos
+) implements SqlStatement {
+    public enum Kind {
+        BEGIN,
+        COMMIT,
+        ROLLBACK,
+        SAVEPOINT,
+        ROLLBACK_TO
+    }
+
+    public static TransactionStmt begin(SourcePos pos) {
+        return new TransactionStmt(Kind.BEGIN, null, pos);
+    }
+
+    public static TransactionStmt commit(SourcePos pos) {
+        return new TransactionStmt(Kind.COMMIT, null, pos);
+    }
+
+    public static TransactionStmt rollback(SourcePos pos) {
+        return new TransactionStmt(Kind.ROLLBACK, null, pos);
+    }
+
+    public static TransactionStmt savepoint(String name, SourcePos pos) {
+        return new TransactionStmt(Kind.SAVEPOINT, name, pos);
+    }
+
+    public static TransactionStmt rollbackTo(String name, SourcePos pos) {
+        return new TransactionStmt(Kind.ROLLBACK_TO, name, pos);
+    }
+}
+</code></pre>
+<p>Because <code>SqlStatement</code> is sealed, it had to permit the new node:</p>
+<pre><code class="language-java">public sealed interface SqlStatement extends Statement permits
+        CreateTableStmt,
+        DropTableStmt,
+        InsertStmt,
+        UpdateStmt,
+        DeleteStmt,
+        SelectStmt,
+        TransactionStmt {
+}
+</code></pre>
+<h3 id="parser-changes">Parser changes</h3>
+<p><code>parseTopLevel()</code> recognizes <code>BEGIN TRANSACTION</code> before it treats <code>BEGIN</code> as a PL/SQL block:</p>
+<pre><code class="language-java">if (checkSequence(TokenType.BEGIN, TokenType.TRANSACTION)) {
+    return parseTransactionStatement();
+}
+</code></pre>
+<p><code>parseTransactionStatement()</code>:</p>
+<pre><code class="language-java">private TransactionStmt parseTransactionStatement() {
+    Token start = peek();
+
+    if (match(TokenType.BEGIN) || match(TokenType.START)) {
+        consume(TokenType.TRANSACTION, &quot;Expected TRANSACTION after BEGIN/START&quot;);
+        return TransactionStmt.begin(pos(start));
+    }
+    if (match(TokenType.COMMIT)) {
+        return TransactionStmt.commit(pos(start));
+    }
+    if (match(TokenType.ROLLBACK)) {
+        if (match(TokenType.TO)) {
+            consume(TokenType.SAVEPOINT, &quot;Expected SAVEPOINT after ROLLBACK TO&quot;);
+            String name = consumeIdentifierText(&quot;Expected savepoint name&quot;);
+            return TransactionStmt.rollbackTo(name, pos(start));
+        }
+        return TransactionStmt.rollback(pos(start));
+    }
+    if (match(TokenType.SAVEPOINT)) {
+        String name = consumeIdentifierText(&quot;Expected savepoint name&quot;);
+        return TransactionStmt.savepoint(name, pos(start));
+    }
+
+    throw error(peek(), &quot;Expected transaction statement&quot;);
+}
+</code></pre>
+<h2 id="chapter-9-step-7-the-transaction-undo-log">Chapter 9 — Step 7: the transaction undo log</h2>
+<p>The transaction manager is intentionally small. It records before/after images of rows changed by DML and replays them in reverse on rollback.</p>
+<p>File: <code>src/main/java/com/plsqldb/engine/TransactionManager.java</code></p>
+<pre><code class="language-java">public final class TransactionManager {
+
+    public enum ChangeType { INSERT, UPDATE, DELETE }
+
+    public record UndoEntry(Table table, ChangeType type, Row before, Row after) {}
+
+    private static final class TxState {
+        final List&lt;UndoEntry&gt; undo = new ArrayList&lt;&gt;();
+        final Deque&lt;NamedSavepoint&gt; savepoints = new ArrayDeque&lt;&gt;();
+    }
+
+    private record NamedSavepoint(String name, int undoIndex) {}
+
+    private final ThreadLocal&lt;TxState&gt; current = new ThreadLocal&lt;&gt;();
+
+    public boolean isActive() {
+        return current.get() != null;
+    }
+
+    public void begin() {
+        if (isActive()) {
+            throw DatabaseException.internal(&quot;Transaction already active&quot;);
+        }
+        current.set(new TxState());
+    }
+
+    public void recordInsert(Table table, Row inserted) {
+        TxState s = current.get();
+        if (s != null) {
+            s.undo.add(new UndoEntry(
+                    table, ChangeType.INSERT, null, Row.copyOf(inserted)));
+        }
+    }
+
+    public void recordUpdate(Table table, Row before, Row after) {
+        TxState s = current.get();
+        if (s != null) {
+            s.undo.add(new UndoEntry(
+                    table, ChangeType.UPDATE, Row.copyOf(before), Row.copyOf(after)));
+        }
+    }
+
+    public void recordDelete(Table table, Row deleted) {
+        TxState s = current.get();
+        if (s != null) {
+            s.undo.add(new UndoEntry(
+                    table, ChangeType.DELETE, Row.copyOf(deleted), null));
+        }
+    }
+}
+</code></pre>
+<p>Rollback replays undo entries in reverse order:</p>
+<pre><code class="language-java">private void undoEntries(TxState s, int fromIndex) {
+    List&lt;UndoEntry&gt; entries = s.undo;
+
+    for (int i = entries.size() - 1; i &gt;= fromIndex; i--) {
+        UndoEntry e = entries.get(i);
+        switch (e.type()) {
+            case INSERT -&gt; e.table().deleteRows(List.of(e.after()));
+            case UPDATE -&gt; e.table().replaceRow(e.after(), e.before());
+            case DELETE -&gt; e.table().insert(e.before());
+        }
+    }
+
+    while (entries.size() &gt; fromIndex) {
+        entries.remove(entries.size() - 1);
+    }
+}
+</code></pre>
+<p>Savepoints store an index into the undo log:</p>
+<pre><code class="language-java">public void savepoint(String name) {
+    TxState s = require();
+    s.savepoints.push(new NamedSavepoint(name, s.undo.size()));
+}
+
+public void rollbackTo(String name) {
+    TxState s = require();
+
+    NamedSavepoint target = null;
+    for (NamedSavepoint sp : s.savepoints) {
+        if (sp.name().equalsIgnoreCase(name)) {
+            target = sp;
+            break;
+        }
+    }
+
+    if (target == null) {
+        throw DatabaseException.internal(&quot;Savepoint not found: &quot; + name);
+    }
+
+    undoEntries(s, target.undoIndex());
+
+    while (!s.savepoints.isEmpty() &amp;&amp; !s.savepoints.peek().equals(target)) {
+        s.savepoints.pop();
+    }
+}
+</code></pre>
+<p>Transaction state is <code>ThreadLocal</code>, so a CLI session, GUI run, and web request do not share it.</p>
+<h2 id="chapter-10-step-8-row-value-equality">Chapter 10 — Step 8: row value equality</h2>
+<p>Undo replay uses <code>Row</code> objects as lookup keys. <code>Row</code> previously used identity equality, which broke rollback after copies were made. Value equality was added.</p>
+<p>File: <code>src/main/java/com/plsqldb/storage/Row.java</code></p>
+<pre><code class="language-java">@Override
+public boolean equals(Object o) {
+    if (this == o) return true;
+    if (!(o instanceof Row other)) return false;
+    return Arrays.equals(values, other.values);
+}
+
+@Override
+public int hashCode() {
+    return Arrays.hashCode(values);
+}
+</code></pre>
+<p>This allows <code>table.deleteRows(List.of(copy))</code> and <code>table.replaceRow(copyOfAfter, copyOfBefore)</code> to find the correct row by value.</p>
+<h2 id="chapter-11-step-9-holding-locks-across-a-transaction">Chapter 11 — Step 9: holding locks across a transaction</h2>
+<p>A normal statement releases its locks as soon as it finishes. A transaction must hold locks until commit or rollback.</p>
+<p>File: <code>src/main/java/com/plsqldb/engine/HeldLocks.java</code></p>
+<pre><code class="language-java">final class HeldLocks implements AutoCloseable {
+    private final List&lt;AutoCloseable&gt; scopes = new ArrayList&lt;&gt;();
+    private final Set&lt;String&gt; tables = new LinkedHashSet&lt;&gt;();
+
+    boolean hasTables(Set&lt;String&gt; normalizedNames) {
+        return tables.containsAll(normalizedNames);
+    }
+
+    void add(AutoCloseable scope, Set&lt;String&gt; normalizedNames) {
+        scopes.add(scope);
+        tables.addAll(normalizedNames);
+    }
+
+    @Override
+    public void close() {
+        for (int i = scopes.size() - 1; i &gt;= 0; i--) {
+            try {
+                scopes.get(i).close();
+            } catch (Exception ignored) {
+                // lock release should not fail
+            }
+        }
+        scopes.clear();
+        tables.clear();
+    }
+}
+</code></pre>
+<p>In <code>DatabaseEngine</code>, an active transaction keeps the lock scope:</p>
+<pre><code class="language-java">if (transactions.isActive()) {
+    if (isTransactionUnsupported(statement)) {
+        throw DatabaseException.internal(
+                &quot;DDL, stored programs, and PL/SQL blocks are not allowed inside a transaction&quot;);
+    }
+
+    HeldLocks held = heldLocks.get();
+    if (held == null) {
+        held = new HeldLocks();
+        heldLocks.set(held);
+    }
+
+    List&lt;String&gt; names =
+            statement instanceof SqlStatement sql ? tablesTouchedBy(sql) : List.of();
+    Set&lt;String&gt; normalized = normalize(names);
+
+    if (!held.hasTables(normalized)) {
+        AutoCloseable scope = lockManager.lockTables(names);
+        held.add(scope, normalized);
+    }
+
+    return executeInternal(statement);
+}
+</code></pre>
+<p>The current implementation intentionally disallows DDL, stored program definitions, and PL/SQL blocks inside a transaction. This avoids lock upgrades and keeps the undo model simple.</p>
+<h2 id="chapter-12-step-10-recording-dml-changes">Chapter 12 — Step 10: recording DML changes</h2>
+<p>Each SQL DML statement records its undo entry before or after changing the table.</p>
+<h3 id="insert">Insert</h3>
+<pre><code class="language-java">table.insert(row);
+transactions.recordInsert(table, row);
+persist();
+return QueryResult.updateCount(1, &quot;1 row inserted&quot;);
+</code></pre>
+<h3 id="update">Update</h3>
+<pre><code class="language-java">transactions.recordUpdate(table, row, updated);
+table.replaceRow(row, updated);
+count++;
+</code></pre>
+<h3 id="delete">Delete</h3>
+<pre><code class="language-java">for (Row row : toDelete) {
+    transactions.recordDelete(table, row);
+}
+
+int count = table.deleteRows(toDelete);
+</code></pre>
+<p>PL/SQL <code>UPDATE</code> and <code>DELETE</code> paths were updated too, through <code>db.transactionManager()</code>:</p>
+<pre><code class="language-java">db.transactionManager().recordUpdate(table, row, updated);
+table.replaceRow(row, updated);
+</code></pre>
+<pre><code class="language-java">for (Row row : toDelete) {
+    db.transactionManager().recordDelete(table, row);
+}
+int count = table.deleteRows(toDelete);
+</code></pre>
+<h2 id="chapter-13-step-11-commit-rollback-and-persistence">Chapter 13 — Step 11: commit, rollback, and persistence</h2>
+<p><code>persist()</code> skips disk writes while a transaction is active:</p>
+<pre><code class="language-java">public void persist() {
+    if (transactions.isActive()) {
+        return;
+    }
+
+    persistLock.lock();
+    try {
+        storageManager.saveCatalog(catalog);
+    } finally {
+        persistLock.unlock();
+    }
+}
+</code></pre>
+<p><code>COMMIT</code> clears transaction state, then persists once:</p>
+<pre><code class="language-java">case COMMIT -&gt; {
+    try {
+        transactions.commit();
+        persist();
+        return QueryResult.message(&quot;Transaction committed&quot;);
+    } finally {
+        releaseHeldLocks();
+    }
+}
+</code></pre>
+<p><code>ROLLBACK</code> restores rows and releases locks:</p>
+<pre><code class="language-java">case ROLLBACK -&gt; {
+    try {
+        transactions.rollback();
+        return QueryResult.message(&quot;Transaction rolled back&quot;);
+    } finally {
+        releaseHeldLocks();
+    }
+}
+</code></pre>
+<p><code>releaseHeldLocks()</code> closes the scopes held by the transaction:</p>
+<pre><code class="language-java">private void releaseHeldLocks() {
+    HeldLocks held = heldLocks.get();
+    if (held != null) {
+        held.close();
+        heldLocks.remove();
+    }
+}
+</code></pre>
+<h2 id="chapter-14-step-12-session-cleanup">Chapter 14 — Step 12: session cleanup</h2>
+<p>Web and GUI runs are treated as independent sessions. If a script starts a transaction but does not commit it, the engine rolls it back at the end of the run.</p>
+<p>In <code>WebApp.executeScript()</code>:</p>
+<pre><code class="language-java">engine.rollbackActiveTransaction();
+</code></pre>
+<p>In <code>GuiApp.runScript()</code>:</p>
+<pre><code class="language-java">} finally {
+    // Each GUI run is an independent session: discard uncommitted work and
+    // release any locks held by an unfinished transaction.
+    engine.rollbackActiveTransaction();
+}
+</code></pre>
+<p>The CLI REPL is different: it is one long-lived user session, so an open transaction remains open until the user enters <code>COMMIT</code> or <code>ROLLBACK</code>.</p>
+<h2 id="chapter-15-step-13-testing">Chapter 15 — Step 13: testing</h2>
+<p>The new tests live in:</p>
+<p><code>src/test/java/com/plsqldb/engine/TransactionTest.java</code></p>
+<pre><code class="language-java">@Test
+void commitAndRollback() {
+    DatabaseEngine engine = new DatabaseEngine(tempDir);
+    exec(engine, &quot;CREATE TABLE t (id NUMBER); INSERT INTO t (id) VALUES (1);&quot;);
+
+    exec(engine, &quot;BEGIN TRANSACTION; INSERT INTO t (id) VALUES (2); COMMIT;&quot;);
+    assertEquals(List.of(&quot;1&quot;, &quot;2&quot;), selectIds(engine));
+
+    exec(engine,
+        &quot;BEGIN TRANSACTION; &quot; +
+        &quot;INSERT INTO t (id) VALUES (3); &quot; +
+        &quot;DELETE FROM t WHERE id = 1; &quot; +
+        &quot;UPDATE t SET id = 20 WHERE id = 2; &quot; +
+        &quot;ROLLBACK;&quot;);
+
+    assertEquals(List.of(&quot;1&quot;, &quot;2&quot;), selectIds(engine));
+}
+</code></pre>
+<p>Savepoint test:</p>
+<pre><code class="language-java">@Test
+void savepointRollback() {
+    DatabaseEngine engine = new DatabaseEngine(tempDir);
+    exec(engine, &quot;CREATE TABLE t (id NUMBER); INSERT INTO t (id) VALUES (1);&quot;);
+
+    exec(engine,
+        &quot;BEGIN TRANSACTION; &quot; +
+        &quot;INSERT INTO t (id) VALUES (2); &quot; +
+        &quot;SAVEPOINT s1; &quot; +
+        &quot;INSERT INTO t (id) VALUES (3); &quot; +
+        &quot;ROLLBACK TO SAVEPOINT s1; &quot; +
+        &quot;COMMIT;&quot;);
+
+    assertEquals(List.of(&quot;1&quot;, &quot;2&quot;), selectIds(engine));
+}
+</code></pre>
+<p>Run all tests:</p>
+<pre><code class="language-bash">mvn -q test
+</code></pre>
+<p>The full suite passes with 18 tests after these changes.</p>
+<h2 id="chapter-16-using-the-new-features">Chapter 16 — Using the new features</h2>
+<h3 id="cli">CLI</h3>
+<pre><code class="language-bash">mvn -q -DskipTests exec:java &quot;-Dexec.args=--cli&quot;
+</code></pre>
+<p>Then type:</p>
+<pre><code class="language-sql">CREATE TABLE demo (id NUMBER, name VARCHAR2(50));
+
+BEGIN TRANSACTION;
+INSERT INTO demo (id, name) VALUES (1, 'Alice');
+INSERT INTO demo (id, name) VALUES (2, 'Bob');
+SAVEPOINT s1;
+UPDATE demo SET name = 'Bobby' WHERE id = 2;
+ROLLBACK TO SAVEPOINT s1;
+COMMIT;
+
+SELECT id, name FROM demo ORDER BY id;
+</code></pre>
+<h3 id="web-api">Web API</h3>
+<p>Start the web mode:</p>
+<pre><code class="language-bash">mvn -q -DskipTests exec:java &quot;-Dexec.args=--web --port 8080 --data .plsqldb-data&quot;
+</code></pre>
+<p>Execute a committed transaction:</p>
+<pre><code class="language-bash">curl -X POST http://localhost:8080/api/execute ^
+  -H &quot;Content-Type: application/json&quot; ^
+  -d &quot;{\&quot;script\&quot;:\&quot;BEGIN TRANSACTION; INSERT INTO demo (id, name) VALUES (3, 'Carol'); COMMIT;\&quot;}&quot;
+</code></pre>
+<p>Execute an uncommitted transaction:</p>
+<pre><code class="language-bash">curl -X POST http://localhost:8080/api/execute ^
+  -H &quot;Content-Type: application/json&quot; ^
+  -d &quot;{\&quot;script\&quot;:\&quot;BEGIN TRANSACTION; INSERT INTO demo (id, name) VALUES (4, 'Dave');\&quot;}&quot;
+</code></pre>
+<p>The second script does not leave data behind, because the web request boundary rolls back uncommitted work.</p>
+<h3 id="java-connector">Java connector</h3>
+<pre><code class="language-java">try (MarinelaConnector client = new MarinelaConnector(&quot;http://localhost:8080&quot;)) {
+    MarinelaResult result = client.execute(&quot;&quot;&quot;
+        BEGIN TRANSACTION;
+        INSERT INTO demo (id, name) VALUES (5, 'Eve');
+        COMMIT;
+        &quot;&quot;&quot;);
+    System.out.println(result.ok);
+}
+</code></pre>
+<h3 id="python-connector">Python connector</h3>
+<pre><code class="language-python">from marinela_connector import MarinelaClient
+
+client = MarinelaClient(&quot;http://localhost:8080&quot;)
+result = client.execute(&quot;&quot;&quot;
+BEGIN TRANSACTION;
+INSERT INTO demo (id, name) VALUES (6, 'Frank');
+COMMIT;
+&quot;&quot;&quot;)
+
+for stmt in result.statements:
+    print(stmt.message)
+</code></pre>
+<h2 id="chapter-17-files-changed">Chapter 17 — Files changed</h2>
+<p>New files:</p>
+<ul>
+<li><code>src/main/java/com/plsqldb/engine/TableLockManager.java</code></li>
+<li><code>src/main/java/com/plsqldb/engine/TransactionManager.java</code></li>
+<li><code>src/main/java/com/plsqldb/engine/HeldLocks.java</code></li>
+<li><code>src/main/java/com/plsqldb/ast/TransactionStmt.java</code></li>
+<li><code>src/test/java/com/plsqldb/engine/TransactionTest.java</code></li>
+</ul>
+<p>Modified files:</p>
+<ul>
+<li><code>src/main/java/com/plsqldb/ast/SqlStatement.java</code></li>
+<li><code>src/main/java/com/plsqldb/parser/TokenType.java</code></li>
+<li><code>src/main/java/com/plsqldb/parser/Lexer.java</code></li>
+<li><code>src/main/java/com/plsqldb/parser/Parser.java</code></li>
+<li><code>src/main/java/com/plsqldb/engine/DatabaseEngine.java</code></li>
+<li><code>src/main/java/com/plsqldb/engine/PlsqlEngine.java</code></li>
+<li><code>src/main/java/com/plsqldb/engine/DbmsOutput.java</code></li>
+<li><code>src/main/java/com/plsqldb/storage/Row.java</code></li>
+<li><code>src/main/java/com/plsqldb/cli/WebApp.java</code></li>
+<li><code>src/main/java/com/plsqldb/cli/GuiApp.java</code></li>
+<li><code>README.md</code></li>
+</ul>
+<h2 id="chapter-18-bugs-found-and-fixed-during-implementation">Chapter 18 — Bugs found and fixed during implementation</h2>
+<h3 id="sealed-interface-error">Sealed interface error</h3>
+<p><code>TransactionStmt</code> initially failed to compile because <code>SqlStatement</code> is sealed. Fix: add <code>TransactionStmt</code> to the <code>permits</code> clause.</p>
+<h3 id="missing-imports">Missing imports</h3>
+<p>Adding <code>Set</code>, <code>Row</code>, and transaction AST imports caused initial compile errors. Fix: explicit imports in <code>DatabaseEngine</code> and <code>PlsqlEngine</code>.</p>
+<h3 id="rollback-could-not-find-rows">Rollback could not find rows</h3>
+<p>Undo replay used copied <code>Row</code> objects, but <code>Row</code> used identity equality. Fix: implement value-based <code>equals()</code> and <code>hashCode()</code>.</p>
+<h3 id="uncommitted-data-could-be-persisted">Uncommitted data could be persisted</h3>
+<p>DML called <code>persist()</code> even inside a transaction. Fix: skip persistence while <code>transactions.isActive()</code>, then persist at commit.</p>
+<h3 id="lock-upgrade-deadlock-risk">Lock upgrade deadlock risk</h3>
+<p>A PL/SQL block inside a transaction would need a global write lock while the transaction already held a global read lock. Fix: disallow PL/SQL blocks inside transactions for now.</p>
+<h3 id="gui-transaction-leak">GUI transaction leak</h3>
+<p>Each GUI run uses a background thread. An uncommitted transaction would leave locks held after the thread ended. Fix: call <code>rollbackActiveTransaction()</code> in a <code>finally</code> block.</p>
+<h2 id="chapter-19-current-limitations">Chapter 19 — Current limitations</h2>
+<p>This is a lightweight transaction model, not a full ACID RDBMS implementation.</p>
+<p>Important limitations:</p>
+<ul>
+<li>No MVCC and no read-committed snapshots. Isolation is achieved with locks.</li>
+<li>Locks are table-level, not row-level.</li>
+<li><code>SELECT</code> inside a transaction also holds its table locks until commit or rollback.</li>
+<li>DDL, stored procedures/functions, Java source compilation, and PL/SQL blocks are not allowed inside a transaction.</li>
+<li>No distributed transactions.</li>
+<li>No write-ahead log or crash recovery beyond atomic catalog file replacement.</li>
+<li>Web transactions cannot span multiple HTTP requests; each request is a session boundary.</li>
+<li>CLI transactions remain open until explicitly committed or rolled back.</li>
+<li>Savepoint names are case-insensitive and stored as a stack index.</li>
+<li>Concurrent commits are serialized through <code>persistLock</code>.</li>
+</ul>
+<h2 id="chapter-20-possible-next-improvements">Chapter 20 — Possible next improvements</h2>
+<p>A production-quality evolution would add:</p>
+<ol>
+<li>row-level locking or MVCC;</li>
+<li>WAL and redo/undo recovery logs;</li>
+<li>explicit isolation levels;</li>
+<li>transactions spanning REST sessions via a session token;</li>
+<li>deadlock detection and timeout metrics;</li>
+<li>lock monitoring endpoints;</li>
+<li>autocommit configuration;</li>
+<li>savepoint nesting with better name validation;</li>
+<li>crash-safe commits;</li>
+<li>integration with connector APIs for explicit transaction handles.</li>
+</ol>
+<h2 id="appendix-a-quick-reference">Appendix A — Quick reference</h2>
+<h3 id="transaction-sql">Transaction SQL</h3>
+<pre><code class="language-sql">BEGIN TRANSACTION;
+START TRANSACTION;
+COMMIT;
+ROLLBACK;
+SAVEPOINT name;
+ROLLBACK TO SAVEPOINT name;
+</code></pre>
+<h3 id="concurrency-rules">Concurrency rules</h3>
+<ul>
+<li>Different tables: concurrent.</li>
+<li>Same table: serialized.</li>
+<li>DDL/catalog changes: globally serialized.</li>
+<li>PL/SQL blocks: globally serialized.</li>
+<li><code>DBMS_OUTPUT</code>: per-thread.</li>
+<li>Web/GUI run without <code>COMMIT</code>: rolled back at request/run end.</li>
+<li>CLI transaction without <code>COMMIT</code>: stays open until user commits or rolls back.</li>
+</ul>
+<h3 id="build-and-test">Build and test</h3>
+<pre><code class="language-bash">mvn -q -DskipTests compile
+mvn -q test
+</code></pre>
+<h3 id="run-modes">Run modes</h3>
+<pre><code class="language-bash">mvn -q -DskipTests exec:java &quot;-Dexec.args=--cli&quot;
+mvn -q -DskipTests exec:java &quot;-Dexec.args=--gui&quot;
+mvn -q -DskipTests exec:java &quot;-Dexec.args=--web --port 8080 --data .plsqldb-data&quot;
+</code></pre>
+</article>
+<footer class="book-foot">
+  Generated from <code>docs/book-multithreading-and-transactions.md</code>.
+</footer>
+</div>
+</body>
+</html>

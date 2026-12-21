@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About this book &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>About this book</h1>
+<p>This book explains how multithreading and transaction support were added to <strong>Marinela</strong>, the lightweight Java 21 RDBMS in this repository. It is written as a build log and tutorial: each chapter describes a problem, the design decision, the code that was added, and how the result is tested.</p>
+<p>The target reader is a developer who already knows the basics of Java and SQL and wants to understand the implementation rather than only the user-facing syntax.</p>
+<p>By the end you will understand:</p>
+<ul>
+<li>why the web server was moved from one platform thread to Java 21 virtual threads;</li>
+<li>how per-table locks allow writes to different tables to run concurrently;</li>
+<li>how <code>DBMS_OUTPUT</code> was made thread-local;</li>
+<li>how <code>BEGIN TRANSACTION</code>, <code>COMMIT</code>, <code>ROLLBACK</code>, <code>SAVEPOINT</code>, and <code>ROLLBACK TO SAVEPOINT</code> were parsed and executed;</li>
+<li>how undo logging, held locks, and persistence interact;</li>
+<li>what the implementation intentionally does <strong>not</strong> do yet.</li>
+</ul>
+</article>
+<nav class="pager"><span class="prev disabled">&larr; Previous</span><a class="home" href="index.html">Contents</a><a class="next" href="02-chapter-1-the-starting-point.html">Chapter 1 — The starting point &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

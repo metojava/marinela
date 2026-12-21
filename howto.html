@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PLSQLDB (Marinela) - How To Run</title>
+  <style>
+    :root { --bg:#f6f8fb; --card:#ffffff; --text:#1f2937; --muted:#5b6472; --accent:#1e5aa8; --border:#dbe3ee; --code:#0f172a; }
+    body { margin:0; font-family: Arial, Helvetica, sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+    .hero { background: linear-gradient(135deg, #173f6b, #2a6db3); color:#fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+    .hero h1 { margin:0 0 8px; font-size: 30px; }
+    .hero p { margin:0; opacity:.95; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius: 10px; padding: 18px 20px; margin-top: 16px; }
+    h2 { margin: 0 0 10px; font-size: 20px; color:#153b63; }
+    h3 { margin: 16px 0 8px; font-size: 16px; color:#1f2937; }
+    p { margin: 8px 0; }
+    ul, ol { margin: 8px 0 8px 22px; }
+    li { margin: 6px 0; }
+    code { background:#eef3f8; padding: 1px 5px; border-radius: 4px; font-family: Consolas, "Courier New", monospace; font-size: 0.95em; }
+    pre { background:#0f172a; color:#e5eefb; padding: 14px; border-radius: 8px; overflow:auto; border:1px solid #22314a; }
+    pre code { background: transparent; padding: 0; color: inherit; }
+    .note { background:#f0f7ff; border-left: 4px solid #3b82f6; padding: 10px 12px; border-radius: 4px; margin: 10px 0; }
+    .warn { background:#fff8e8; border-left: 4px solid #f59e0b; padding: 10px 12px; border-radius: 4px; margin: 10px 0; }
+    .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .small { color: var(--muted); font-size: 14px; }
+    table { width:100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { border:1px solid var(--border); padding: 8px 10px; text-align:left; vertical-align:top; }
+    th { background:#f3f7fb; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>PLSQLDB (Marinela) - How To Run</h1>
+      <p>A lightweight Java 21 SQL / PL/SQL / Java Stored Procedure database engine with CLI, GUI, and optional Web API.</p>
+    </div>
+
+    <div class="card">
+      <h2>1. Prerequisites</h2>
+      <ul>
+        <li><strong>Java 21+</strong> installed (<code>java -version</code>)</li>
+        <li><strong>Maven 3.9+</strong> installed (<code>mvn -version</code>)</li>
+        <li>Windows PowerShell / Command Prompt / terminal</li>
+      </ul>
+      <p class="small">Project root: the folder containing <code>pom.xml</code> (for example <code>C:\Users\dell\Desktop\marinela</code>).</p>
+    </div>
+
+    <div class="card">
+      <h2>2. Build the project</h2>
+      <p>Open a terminal in the project root and run:</p>
+      <pre><code>mvn clean package</code></pre>
+      <p>If you want to skip tests:</p>
+      <pre><code>mvn -DskipTests clean package</code></pre>
+      <p>For quick compile only:</p>
+      <pre><code>mvn -DskipTests compile</code></pre>
+      <div class="note">After packaging, the main jar is created at <code>target\plsqldb-1.0.0-SNAPSHOT.jar</code>.</div>
+    </div>
+
+    <div class="card">
+      <h2>3. Run the database engine</h2>
+      <p>You can run in three modes. The data directory stores the database catalog (<code>catalog.db</code>). Default: <code>.plsqldb-data</code>.</p>
+
+      <h3>Option A: CLI (no GUI)</h3>
+      <pre><code>mvn -q -DskipTests exec:java "-Dexec.args=--cli"</code></pre>
+      <p>Or after compile:</p>
+      <pre><code>java -cp target/classes com.plsqldb.cli.Main --cli</code></pre>
+      <p>Or using the packaged jar:</p>
+      <pre><code>java -jar target\plsqldb-1.0.0-SNAPSHOT.jar --cli</code></pre>
+
+      <h3>Option B: GUI (Swing desktop app)</h3>
+      <pre><code>mvn -q -DskipTests exec:java "-Dexec.args=--gui"</code></pre>
+      <p>With a custom data directory:</p>
+      <pre><code>mvn -q -DskipTests exec:java "-Dexec.args=--gui .plsqldb-data"</code></pre>
+      <p>Or:</p>
+      <pre><code>java -cp target/classes com.plsqldb.cli.Main --gui .plsqldb-data</code></pre>
+
+      <h3>Option C: Web UI + REST API (optional)</h3>
+      <pre><code>mvn -q -DskipTests exec:java "-Dexec.args=--web --port 8080 --data .plsqldb-data"</code></pre>
+      <p>Then open in browser:</p>
+      <pre><code>http://localhost:8080/</code></pre>
+      <p class="small">The web server starts only when you run with <code>--web</code>.</p>
+    </div>
+
+    <div class="card">
+      <h2>4. Use the engine (sample script)</h2>
+      <p>Paste/run this in CLI, GUI, or Web UI:</p>
+      <pre><code>CREATE TABLE employees (id NUMBER, name VARCHAR2(50), salary NUMBER);
+INSERT INTO employees (id, name, salary) VALUES (1, 'Alice', 100);
+INSERT INTO employees (id, name, salary) VALUES (2, 'Bob', 150);
+INSERT INTO employees (id, name, salary) VALUES (3, 'Carol', 120);
+
+SELECT id, name, salary FROM employees ORDER BY id;
+
+CREATE OR REPLACE AND COMPILE JAVA SOURCE NAMED "MathUtil" AS
+'public class MathUtil { public static int add(int a, int b) { return a + b; } }'
+/
+
+CREATE OR REPLACE FUNCTION java_add(a NUMBER, b NUMBER) RETURN NUMBER
+AS LANGUAGE JAVA NAME 'MathUtil.add(int, int) return int';
+/
+
+DECLARE
+  v_total NUMBER := 0;
+  v_name VARCHAR2(50);
+  v_salary NUMBER;
+  CURSOR c IS SELECT name, salary FROM employees ORDER BY id;
+BEGIN
+  OPEN c;
+  LOOP
+    FETCH c INTO v_name, v_salary;
+    EXIT WHEN c%NOTFOUND;
+    v_total := v_total + v_salary;
+    DBMS_OUTPUT.PUT_LINE(v_name || ' => ' || v_salary);
+  END LOOP;
+  CLOSE c;
+  DBMS_OUTPUT.PUT_LINE('TOTAL=' || v_total);
+  DBMS_OUTPUT.PUT_LINE('JAVA_ADD=' || java_add(20, 22));
+END;
+/</code></pre>
+      <div class="note">
+        <strong>Tip:</strong> End SQL statements with <code>;</code>. End PL/SQL blocks and stored program/source definitions with a <code>/</code> line.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>5. Web API (when running with --web)</h2>
+      <table>
+        <tr><th>Endpoint</th><th>Method</th><th>Description</th></tr>
+        <tr><td><code>/</code></td><td>GET</td><td>HTML Web UI</td></tr>
+        <tr><td><code>/api/health</code></td><td>GET</td><td>Health check</td></tr>
+        <tr><td><code>/api/execute</code></td><td>POST</td><td>Execute SQL/PLSQL script</td></tr>
+        <tr><td><code>/api/catalog</code></td><td>GET</td><td>List tables/columns (for integrations)</td></tr>
+      </table>
+
+      <h3>Execute request example</h3>
+      <pre><code>curl -X POST http://localhost:8080/api/execute ^
+  -H "Content-Type: application/json" ^
+  -d "{\"script\":\"SELECT id, name FROM employees ORDER BY id;\"}"</code></pre>
+      <p class="small">On Linux/macOS use a normal single-line JSON shell quoting style.</p>
+    </div>
+
+    <div class="card">
+      <h2>6. Connectors</h2>
+      <div class="grid">
+        <div>
+          <h3>Java connector</h3>
+          <p>Jar: <code>dist/marinela-java-connector.jar</code></p>
+          <pre><code>MarinelaConnector client =
+  new MarinelaConnector("http://localhost:8080");
+MarinelaResult r = client.execute("SELECT 1 FROM dual;");</code></pre>
+          <p class="small">The connector uses the REST API, so start the engine with <code>--web</code>.</p>
+        </div>
+        <div>
+          <h3>Python connector</h3>
+          <p>Package folder: <code>python/</code></p>
+          <pre><code>cd python
+pip install -e .</code></pre>
+          <pre><code>from marinela_connector import MarinelaClient
+client = MarinelaClient("http://localhost:8080")
+result = client.execute("SELECT * FROM employees;")</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>7. Common issues</h2>
+      <ul>
+        <li><strong><code>mvn</code> or <code>java</code> not found:</strong> install Maven/Java 21 and add them to PATH.</li>
+        <li><strong>Port already in use (web mode):</strong> start with another port, e.g. <code>--port 8081</code>.</li>
+        <li><strong>PL/SQL block not executing:</strong> make sure the block ends with a <code>/</code> on its own line.</li>
+        <li><strong>Need a fresh database:</strong> use a new data directory, e.g. <code>--data .plsqldb-data2</code>.</li>
+        <li><strong>Web API connector errors:</strong> ensure the server is running in <code>--web</code> mode and the URL is correct.</li>
+      </ul>
+      <div class="warn">The web API has no authentication. Use it only on trusted/local networks.</div>
+    </div>
+
+    <div class="card">
+      <h2>8. Quick command reference</h2>
+      <pre><code># Build
+mvn clean package
+
+# Run CLI
+mvn -q -DskipTests exec:java "-Dexec.args=--cli"
+
+# Run GUI
+mvn -q -DskipTests exec:java "-Dexec.args=--gui"
+
+# Run Web UI/API
+mvn -q -DskipTests exec:java "-Dexec.args=--web --port 8080 --data .plsqldb-data"</code></pre>
+    </div>
+  </div>
+</body>
+</html>

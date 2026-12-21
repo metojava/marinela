@@ -1,0 +1,5 @@
+com\plsqldb\engine\TransactionTest.class
+com\plsqldb\IntegrationTest.class
+com\plsqldb\engine\DatabaseEngineSqlTest.class
+com\plsqldb\engine\PlsqlEngineTest.class
+com\plsqldb\parser\ParserTest.class

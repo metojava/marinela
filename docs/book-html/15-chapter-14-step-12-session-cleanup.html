@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 14 — Step 12: session cleanup &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 14 — Step 12: session cleanup</h1>
+<p>Web and GUI runs are treated as independent sessions. If a script starts a transaction but does not commit it, the engine rolls it back at the end of the run.</p>
+<p>In <code>WebApp.executeScript()</code>:</p>
+<pre><code class="language-java">engine.rollbackActiveTransaction();
+</code></pre>
+<p>In <code>GuiApp.runScript()</code>:</p>
+<pre><code class="language-java">} finally {
+    // Each GUI run is an independent session: discard uncommitted work and
+    // release any locks held by an unfinished transaction.
+    engine.rollbackActiveTransaction();
+}
+</code></pre>
+<p>The CLI REPL is different: it is one long-lived user session, so an open transaction remains open until the user enters <code>COMMIT</code> or <code>ROLLBACK</code>.</p>
+</article>
+<nav class="pager"><a class="prev" href="14-chapter-13-step-11-commit-rollback-and-persistence.html">&larr; Chapter 13 — Step 11: commit, rollback, and persistence</a><a class="home" href="index.html">Contents</a><a class="next" href="16-chapter-15-step-13-testing.html">Chapter 15 — Step 13: testing &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

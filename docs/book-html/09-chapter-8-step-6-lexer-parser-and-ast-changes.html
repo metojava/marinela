@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 8 — Step 6: lexer, parser, and AST changes &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 8 — Step 6: lexer, parser, and AST changes</h1>
+<h3>New token types</h3>
+<p>File: <code>src/main/java/com/plsqldb/parser/TokenType.java</code></p>
+<pre><code class="language-java">TRANSACTION,
+COMMIT,
+ROLLBACK,
+SAVEPOINT,
+START,
+TO
+</code></pre>
+<p>File: <code>src/main/java/com/plsqldb/parser/Lexer.java</code></p>
+<pre><code class="language-java">KEYWORDS.put(&quot;TRANSACTION&quot;, TokenType.TRANSACTION);
+KEYWORDS.put(&quot;COMMIT&quot;, TokenType.COMMIT);
+KEYWORDS.put(&quot;ROLLBACK&quot;, TokenType.ROLLBACK);
+KEYWORDS.put(&quot;SAVEPOINT&quot;, TokenType.SAVEPOINT);
+KEYWORDS.put(&quot;START&quot;, TokenType.START);
+KEYWORDS.put(&quot;TO&quot;, TokenType.TO);
+</code></pre>
+<h3>New AST node</h3>
+<p>File: <code>src/main/java/com/plsqldb/ast/TransactionStmt.java</code></p>
+<pre><code class="language-java">public record TransactionStmt(
+        Kind kind,
+        String savepointName,
+        SourcePos pos
+) implements SqlStatement {
+    public enum Kind {
+        BEGIN,
+        COMMIT,
+        ROLLBACK,
+        SAVEPOINT,
+        ROLLBACK_TO
+    }
+
+    public static TransactionStmt begin(SourcePos pos) {
+        return new TransactionStmt(Kind.BEGIN, null, pos);
+    }
+
+    public static TransactionStmt commit(SourcePos pos) {
+        return new TransactionStmt(Kind.COMMIT, null, pos);
+    }
+
+    public static TransactionStmt rollback(SourcePos pos) {
+        return new TransactionStmt(Kind.ROLLBACK, null, pos);
+    }
+
+    public static TransactionStmt savepoint(String name, SourcePos pos) {
+        return new TransactionStmt(Kind.SAVEPOINT, name, pos);
+    }
+
+    public static TransactionStmt rollbackTo(String name, SourcePos pos) {
+        return new TransactionStmt(Kind.ROLLBACK_TO, name, pos);
+    }
+}
+</code></pre>
+<p>Because <code>SqlStatement</code> is sealed, it had to permit the new node:</p>
+<pre><code class="language-java">public sealed interface SqlStatement extends Statement permits
+        CreateTableStmt,
+        DropTableStmt,
+        InsertStmt,
+        UpdateStmt,
+        DeleteStmt,
+        SelectStmt,
+        TransactionStmt {
+}
+</code></pre>
+<h3>Parser changes</h3>
+<p><code>parseTopLevel()</code> recognizes <code>BEGIN TRANSACTION</code> before it treats <code>BEGIN</code> as a PL/SQL block:</p>
+<pre><code class="language-java">if (checkSequence(TokenType.BEGIN, TokenType.TRANSACTION)) {
+    return parseTransactionStatement();
+}
+</code></pre>
+<p><code>parseTransactionStatement()</code>:</p>
+<pre><code class="language-java">private TransactionStmt parseTransactionStatement() {
+    Token start = peek();
+
+    if (match(TokenType.BEGIN) || match(TokenType.START)) {
+        consume(TokenType.TRANSACTION, &quot;Expected TRANSACTION after BEGIN/START&quot;);
+        return TransactionStmt.begin(pos(start));
+    }
+    if (match(TokenType.COMMIT)) {
+        return TransactionStmt.commit(pos(start));
+    }
+    if (match(TokenType.ROLLBACK)) {
+        if (match(TokenType.TO)) {
+            consume(TokenType.SAVEPOINT, &quot;Expected SAVEPOINT after ROLLBACK TO&quot;);
+            String name = consumeIdentifierText(&quot;Expected savepoint name&quot;);
+            return TransactionStmt.rollbackTo(name, pos(start));
+        }
+        return TransactionStmt.rollback(pos(start));
+    }
+    if (match(TokenType.SAVEPOINT)) {
+        String name = consumeIdentifierText(&quot;Expected savepoint name&quot;);
+        return TransactionStmt.savepoint(name, pos(start));
+    }
+
+    throw error(peek(), &quot;Expected transaction statement&quot;);
+}
+</code></pre>
+</article>
+<nav class="pager"><a class="prev" href="08-chapter-7-step-5-transaction-syntax.html">&larr; Chapter 7 — Step 5: transaction syntax</a><a class="home" href="index.html">Contents</a><a class="next" href="10-chapter-9-step-7-the-transaction-undo-log.html">Chapter 9 — Step 7: the transaction undo log &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

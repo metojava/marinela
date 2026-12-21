@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 6 — Step 4: statement-level lock selection &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 6 — Step 4: statement-level lock selection</h1>
+<p><code>DatabaseEngine.execute()</code> decides which locks to take.</p>
+<p>For normal statements:</p>
+<pre><code class="language-java">if (isGlobalOperation(statement)) {
+    try (AutoCloseable ignored = lockManager.lockGlobal()) {
+        return executeInternal(statement);
+    }
+}
+
+if (statement instanceof SqlStatement sql) {
+    try (AutoCloseable ignored = lockManager.lockTables(tablesTouchedBy(sql))) {
+        return executeInternal(statement);
+    }
+}
+</code></pre>
+<p><code>tablesTouchedBy()</code> extracts table names from the AST:</p>
+<pre><code class="language-java">private List&lt;String&gt; tablesTouchedBy(SqlStatement statement) {
+    List&lt;String&gt; names = new ArrayList&lt;&gt;();
+    if (statement instanceof InsertStmt s) {
+        addName(names, s.tableName());
+    } else if (statement instanceof UpdateStmt s) {
+        addName(names, s.tableName());
+    } else if (statement instanceof DeleteStmt s) {
+        addName(names, s.tableName());
+    } else if (statement instanceof SelectStmt s) {
+        if (s.from() != null) {
+            addName(names, s.from().tableName());
+        }
+        for (JoinClause j : s.joins()) {
+            addName(names, j.table().tableName());
+        }
+    }
+    return names;
+}
+</code></pre>
+<p>Global operations are DDL, stored program definitions, Java source compilation, and PL/SQL blocks:</p>
+<pre><code class="language-java">private boolean isGlobalOperation(Statement statement) {
+    return statement instanceof CreateProcedureStmt
+            || statement instanceof CreateFunctionStmt
+            || statement instanceof CreateJavaSourceStmt
+            || statement instanceof CreateTableStmt
+            || statement instanceof DropTableStmt
+            || statement instanceof PlsqlBlock;
+}
+</code></pre>
+</article>
+<nav class="pager"><a class="prev" href="06-chapter-5-step-3-the-table-lock-manager.html">&larr; Chapter 5 — Step 3: the table lock manager</a><a class="home" href="index.html">Contents</a><a class="next" href="08-chapter-7-step-5-transaction-syntax.html">Chapter 7 — Step 5: transaction syntax &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

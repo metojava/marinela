@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 7 — Step 5: transaction syntax &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 7 — Step 5: transaction syntax</h1>
+<p>Transactions are exposed through SQL-like statements:</p>
+<pre><code class="language-sql">BEGIN TRANSACTION;
+-- or: START TRANSACTION;
+
+INSERT INTO accounts (id, balance) VALUES (1, 100);
+INSERT INTO accounts (id, balance) VALUES (2, 200);
+
+SAVEPOINT before_adjustment;
+
+UPDATE accounts SET balance = 50 WHERE id = 1;
+
+ROLLBACK TO SAVEPOINT before_adjustment;
+
+COMMIT;
+</code></pre>
+<p>A full rollback example:</p>
+<pre><code class="language-sql">BEGIN TRANSACTION;
+DELETE FROM accounts WHERE id = 2;
+UPDATE accounts SET balance = 999 WHERE id = 1;
+ROLLBACK;
+</code></pre>
+<p>Supported transaction statements:</p>
+<ul>
+<li><code>BEGIN TRANSACTION</code></li>
+<li><code>START TRANSACTION</code></li>
+<li><code>COMMIT</code></li>
+<li><code>ROLLBACK</code></li>
+<li><code>SAVEPOINT name</code></li>
+<li><code>ROLLBACK TO SAVEPOINT name</code></li>
+</ul>
+</article>
+<nav class="pager"><a class="prev" href="07-chapter-6-step-4-statement-level-lock-selection.html">&larr; Chapter 6 — Step 4: statement-level lock selection</a><a class="home" href="index.html">Contents</a><a class="next" href="09-chapter-8-step-6-lexer-parser-and-ast-changes.html">Chapter 8 — Step 6: lexer, parser, and AST changes &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>

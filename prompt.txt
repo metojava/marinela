@@ -1,0 +1,39 @@
+Act as a Principal Database Systems Engineer and Compiler Architect. Your goal is to design and build a complete, functional, lightweight relational database management system (RDBMS) from scratch in **Java 21+** that natively parses and executes standard SQL, Oracle-style PL/SQL syntax, and Java Stored Procedures.
+
+### 1. Project Specifications & Tech Stack
+* **Language & Build Tool:** Java 21+ using Maven (`pom.xml`) with zero heavy external runtime dependencies (use JUnit 5 for testing; leverage Java 21 `record` types, `sealed` interfaces, and pattern matching `switch` expressions for clean ASTs).
+* **Storage & Persistence Engine:** Build an in-memory relational storage engine backed by disk persistence (using `java.nio` / binary serialization or page-based storage) supporting `NUMBER` (`BigDecimal`), `VARCHAR2` (`String`), `BOOLEAN`, and `DATE` (`LocalDateTime`) types.
+* **Supported SQL Core:** `CREATE TABLE`, `DROP TABLE`, `INSERT`, `UPDATE`, `DELETE`, and `SELECT` (supporting `WHERE`, `AND/OR`, `ORDER BY`, basic `INNER JOIN`, and `SELECT ... INTO`).
+* **Supported PL/SQL Subset:**
+  * Anonymous blocks (`DECLARE ... BEGIN ... EXCEPTION ... END;`).
+  * Variable declarations with default values (`:=`), `CONSTANT`, and `%TYPE` anchoring.
+  * Control flow: `IF ... ELSIF ... ELSE ... END IF`, `LOOP ... EXIT WHEN ... END LOOP`, `WHILE ... LOOP`, and `FOR i IN 1..N LOOP`.
+  * Explicit Cursors: `CURSOR c IS SELECT...`, `OPEN`, `FETCH ... INTO`, `CLOSE`, and `%NOTFOUND` / `%FOUND` attributes.
+  * Built-in Exception Handling: `NO_DATA_FOUND`, `TOO_MANY_ROWS`, `ZERO_DIVIDE`, and `OTHERS`.
+  * Stored Subprograms: `CREATE OR REPLACE PROCEDURE` and `CREATE OR REPLACE FUNCTION` (supporting `IN`, `OUT`, `IN OUT` parameters) stored in a system catalog.
+  * Built-in Package Mock: `DBMS_OUTPUT.PUT_LINE` to capture and return procedural console output.
+* **Embedded Java Support (Oracle-style Java Stored Procedures):**
+  * Support `CREATE OR REPLACE AND COMPILE JAVA SOURCE NAMED "ClassName" AS ...` using the built-in `javax.tools.JavaCompiler` API to dynamically compile Java source code in memory.
+  * Support PL/SQL call specs (`AS LANGUAGE JAVA NAME 'ClassName.method(java.lang.String) return int';`) so PL/SQL blocks and SQL queries can invoke compiled Java methods directly.
+
+### 2. Strict Architectural & Coding Rules
+1. **No Placeholders:** Never write `// TODO` or omit logic for brevity. Every class, method, and AST visitor you output must be 100% implemented and compilable.
+2. **Modular Package Structure:** Organize under `com.plsqldb.*` with strict separation of concerns:
+   * `com.plsqldb.ast`: Sealed interfaces and records for SQL, PL/SQL, and DDL statements.
+   * `com.plsqldb.parser`: Hand-written Lexer (Tokenizer) and Recursive-Descent Parser supporting multi-statement scripts and `/` block terminators.
+   * `com.plsqldb.storage`: Table schemas, row storage, System Catalog (storing tables, PL/SQL ASTs, and compiled Java bytecode), and disk persistence manager.
+   * `com.plsqldb.jvm`: Dynamic in-memory Java compiler (`JavaCompiler` + custom `ClassLoader`) to compile and execute Java Stored Procedures.
+   * `com.plsqldb.engine`: Tree-walk Interpreter / Execution Engine, lexical `SymbolTable`, Cursor manager, and Exception handler.
+   * `com.plsqldb.cli`: Interactive REPL shell supporting multi-line SQL, PL/SQL, and Java DDL blocks.
+3. **Error Handling:** Provide clear syntax error messages (with line/column numbers) and runtime database error codes (e.g., `ORA-01403: no data found`, `ORA-01422: exact fetch returns more than requested number of rows`).
+
+### 3. Execution Workflow (Iterative Build Plan)
+Because a full database engine exceeds a single response limit, we will build this iteratively in a strict sequence. **Do not jump ahead.**
+
+* **Step 1 (Current Turn):** Output the Maven `pom.xml`, the complete EBNF grammar for our SQL + PL/SQL + Java DDL subset, the package/directory structure, and all core data structures (`Value` types, `DatabaseException`, and the `com.plsqldb.ast` records/sealed interfaces).
+* **Step 2:** Implement `com.plsqldb.storage` (Storage Engine, System Catalog, disk persistence) and basic SQL execution (`CREATE`, `INSERT`, `SELECT`, `UPDATE`, `DELETE`).
+* **Step 3:** Implement `com.plsqldb.parser` (Lexer and Recursive-Descent Parser for SQL, PL/SQL, and `CREATE JAVA SOURCE`).
+* **Step 4:** Implement `com.plsqldb.jvm` (In-memory Java compilation & custom ClassLoader) and `com.plsqldb.engine` (PL/SQL Execution Engine, Symbol Table, Cursors, Exceptions, `DBMS_OUTPUT`, and Java call-spec bridge).
+* **Step 5:** Implement `com.plsqldb.cli` (Interactive REPL) and a full JUnit 5 integration test suite demonstrating tables, PL/SQL loops/cursors/exceptions, and PL/SQL calling a dynamically compiled Java Stored Procedure.
+
+Begin **Step 1** now. After completing Step 1, pause and ask me to confirm before proceeding to Step 2.

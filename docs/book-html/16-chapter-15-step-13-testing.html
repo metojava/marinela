@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 15 — Step 13: testing &mdash; Marinela Build Book</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="book-head">
+  <div class="kicker"><a href="index.html">Marinela / PLSQLDB &mdash; Build Book</a></div>
+  <div class="meta">Version 1.0 &middot; December 2026 &middot; Java 21</div>
+</header>
+<main>
+<article>
+<h1>Chapter 15 — Step 13: testing</h1>
+<p>The new tests live in:</p>
+<p><code>src/test/java/com/plsqldb/engine/TransactionTest.java</code></p>
+<pre><code class="language-java">@Test
+void commitAndRollback() {
+    DatabaseEngine engine = new DatabaseEngine(tempDir);
+    exec(engine, &quot;CREATE TABLE t (id NUMBER); INSERT INTO t (id) VALUES (1);&quot;);
+
+    exec(engine, &quot;BEGIN TRANSACTION; INSERT INTO t (id) VALUES (2); COMMIT;&quot;);
+    assertEquals(List.of(&quot;1&quot;, &quot;2&quot;), selectIds(engine));
+
+    exec(engine,
+        &quot;BEGIN TRANSACTION; &quot; +
+        &quot;INSERT INTO t (id) VALUES (3); &quot; +
+        &quot;DELETE FROM t WHERE id = 1; &quot; +
+        &quot;UPDATE t SET id = 20 WHERE id = 2; &quot; +
+        &quot;ROLLBACK;&quot;);
+
+    assertEquals(List.of(&quot;1&quot;, &quot;2&quot;), selectIds(engine));
+}
+</code></pre>
+<p>Savepoint test:</p>
+<pre><code class="language-java">@Test
+void savepointRollback() {
+    DatabaseEngine engine = new DatabaseEngine(tempDir);
+    exec(engine, &quot;CREATE TABLE t (id NUMBER); INSERT INTO t (id) VALUES (1);&quot;);
+
+    exec(engine,
+        &quot;BEGIN TRANSACTION; &quot; +
+        &quot;INSERT INTO t (id) VALUES (2); &quot; +
+        &quot;SAVEPOINT s1; &quot; +
+        &quot;INSERT INTO t (id) VALUES (3); &quot; +
+        &quot;ROLLBACK TO SAVEPOINT s1; &quot; +
+        &quot;COMMIT;&quot;);
+
+    assertEquals(List.of(&quot;1&quot;, &quot;2&quot;), selectIds(engine));
+}
+</code></pre>
+<p>Run all tests:</p>
+<pre><code class="language-bash">mvn -q test
+</code></pre>
+<p>The full suite passes with 18 tests after these changes.</p>
+</article>
+<nav class="pager"><a class="prev" href="15-chapter-14-step-12-session-cleanup.html">&larr; Chapter 14 — Step 12: session cleanup</a><a class="home" href="index.html">Contents</a><a class="next" href="17-chapter-16-using-the-new-features.html">Chapter 16 — Using the new features &rarr;</a></nav>
+</main>
+<footer class="book-foot">
+  Part of the Marinela build book &middot;
+  <a href="../book-multithreading-and-transactions.html">single-page edition</a> &middot;
+  source: <code>docs/book-multithreading-and-transactions.md</code>
+</footer>
+</div>
+</body>
+</html>
